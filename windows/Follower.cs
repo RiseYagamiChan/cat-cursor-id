@@ -16,6 +16,22 @@ struct MouseSample
     public bool busy, small, typed;
 }
 
+/// How each animal moves: its own pace, turning, gait and patience. Written for this app; the
+/// numbers only scale the cat's behaviour, they never move the goal, so full sensitivity still
+/// lands exactly on the pointer. Cat, bunny and picture keep the original defaults.
+struct Personality
+{
+    public double rate, turn, gait, runAt, runKeep, sitAfter, sleepAfter, sleepToy, stretch, playFrom, playFor, react, zigzag;
+    public static Personality For(Animal a)
+    {
+        var p = new Personality { rate = 1, turn = 1, gait = 1, runAt = 260, runKeep = 190, sitAfter = 6, sleepAfter = 40, sleepToy = 80, stretch = 1, playFrom = 1, playFor = 1, react = 18, zigzag = 0 };
+        if (a == Animal.dog) { p.rate = 1.45; p.turn = 1.35; p.gait = 1.3; p.runAt = 170; p.runKeep = 120; p.sitAfter = 3.5; p.sleepAfter = 55; p.sleepToy = 95; p.stretch = 0.6; p.playFrom = 0.6; p.playFor = 1.25; p.react = 24; }        // lincah: quick off the mark, eager to sit, stretch and play
+        else if (a == Animal.bear) { p.rate = 0.55; p.turn = 0.55; p.gait = 0.7; p.runAt = 380; p.runKeep = 300; p.sitAfter = 10; p.sleepAfter = 22; p.sleepToy = 45; p.stretch = 1.6; p.playFrom = 1.8; p.playFor = 0.7; p.react = 10; }     // lambat berat: slow to start and turn, heavy steps, naps sooner
+        else if (a == Animal.fox) { p.rate = 1.25; p.turn = 1.6; p.gait = 1.15; p.runAt = 220; p.runKeep = 160; p.sitAfter = 4.5; p.sleepAfter = 35; p.sleepToy = 70; p.stretch = 0.8; p.playFrom = 0.85; p.react = 26; p.zigzag = 1; } // gesit: fastest turn, weaves side to side at speed
+        return p;
+    }
+}
+
 /// Decides what the cat does and where it stands. Position is the cat's feet.
 sealed class Follower
 {
@@ -24,6 +40,7 @@ sealed class Follower
     public double size = 1;             // points per rig unit
     public double sensitivity = 1;      // mouse response: 0.25 slow .. 3 instant
     public bool allowSleep = true;
+    public Animal animal = Animal.cat;  // whose personality moves it; set from the current style
     public Plaything toy = Plaything.none;      // what it plays with when nothing happens
     public double calm; double playFrom = 12, playFor = 15;   // calm: no mouse and no keyboard
     public double shrink = 1, idle, gap;
@@ -36,11 +53,12 @@ sealed class Follower
     public void step(double dt, MouseSample m)
     {
         clock += dt; cooldown -= dt; cue = null;
+        var pers = Personality.For(animal);
         var from = last ?? m.p; last = m.p;
         double dx = m.p.x - from.x, moved = hypot(dx, m.p.y - from.y), wasIdle = idle;
         if (moved > 0.5 || m.leftClicks + m.rightClicks + m.otherClicks > 0 || m.scroll != 0) idle = 0; else idle += dt;
-        if (idle < wasIdle) nextStretch = random(12, 17);
-        if (idle == 0 || m.typed) { if (calm > 0) { playFrom = random(11, 14); playFor = random(14, 20); } calm = 0; } else calm += dt;
+        if (idle < wasIdle) nextStretch = random(12, 17) * pers.stretch;
+        if (idle == 0 || m.typed) { if (calm > 0) { playFrom = random(11, 14) * pers.playFrom; playFor = random(14, 20) * pers.playFor; } calm = 0; } else calm += dt;
         shrink += ((m.small ? 0.62 : 1) - shrink) * (1 - Math.Exp(-12 * dt));
         double k = size * shrink; var act = anim.act;
 
@@ -76,24 +94,32 @@ sealed class Follower
             float turn = wrapAngle(wanted - anim.heading);
             // Turn around through the front, so the face stays in view.
             if (abs(turn) > 2.2f && sin(wanted) < 0.4f && sin(anim.heading + turn / 2) > 0.1f) turn -= turn > 0 ? 2 * PI : -2 * PI;
-            float maxTurn = (float)dt * 26, now = clamp(turn * (float)(1 - Math.Exp(-32 * dt)), -maxTurn, maxTurn);
+            float maxTurn = (float)(dt * 26 * pers.turn), now = clamp(turn * (float)(1 - Math.Exp(-32 * pers.turn * dt)), -maxTurn, maxTurn);
             anim.heading = wrapAngle(anim.heading + now);
             anim.turnRate += (now / (float)dt - anim.turnRate) * (float)(1 - Math.Exp(-34 * dt));
         }
         else anim.turnRate = 0;
         var g = Rig.ProjectGround(cos(anim.heading) * 33, sin(anim.heading) * 33);
         double ex = m.p.x - g.x * k - pos.x, ey = m.p.y - (g.y * k - 1) - pos.y, err = hypot(ex, ey), speed = 0;
+        double sens = Math.Max(0.25, Math.Min(3, sensitivity));
+        double fade = Math.Max(0, Math.Min(1, (3 - sens) / 2.25));   // personality fades out as sensitivity rises, so at full the animal is glued to the pointer exactly as before
+        if (pers.zigzag > 0 && err > 0)
+        {
+            // A fox weaves: the goal sways sideways while it runs, settling back onto the pointer as it arrives.
+            double sway = Math.Sin(clock * 8.5) * 9 * k * pers.zigzag * fade * Math.Max(0, Math.Min(1, velocity / 260)) * Math.Max(0, Math.Min(1, err / (50 * k)));
+            ex += -sin(anim.heading) * sway; ey += cos(anim.heading) * 0.62 * sway; err = hypot(ex, ey);
+        }
         gap = dist;
         // Busy spinning or purring: stay put, but glide along if the pointer leaves.
         double pullIn = locked ? Math.Max(0, 1 - 90 / Math.Max(err, 1)) : 1;
         if (pullIn > 0)
         {
-            double sens = Math.Max(0.25, Math.Min(3, sensitivity)); double rate = (m.left ? 46.0 : 30.0) * sens * Math.Max(1, sens);   // above 1 it grows quadratically, so full sensitivity lands on the pointer with no visible lag
+            double rate = (m.left ? 46.0 : 30.0) * sens * Math.Max(1, sens) * (1 + (pers.rate - 1) * fade);   // above 1 it grows quadratically, so full sensitivity lands on the pointer with no visible lag
             double f = (1 - Math.Exp(-rate * dt)) * pullIn;
             pos.x += ex * f; pos.y += ey * f; speed = err * f / dt;
         }
         double unit = speed / k;        // rig units per second
-        double push = (unit - velocity) * (1 - Math.Exp(-18 * dt)); velocity += push;
+        double push = (unit - velocity) * (1 - Math.Exp(-pers.react * dt)); velocity += push;
         anim.push = clamp((float)(push / dt) / 2200, -1, 1);
 
         // Pick the move, most urgent first.
@@ -122,20 +148,20 @@ sealed class Follower
         else if (moving)
         {
             if (act == Act.sleep && anim.t > 3 && dist < 90 * k) anim.play(Act.wake);
-            else anim.play(unit > (act == Act.run ? 190 : 260) ? Act.run : Act.walk);
+            else anim.play(unit > (act == Act.run ? pers.runKeep : pers.runAt) ? Act.run : Act.walk);
         }
         else if (m.busy) anim.play(Act.loading);
         else if (act == Act.sleep && idle < 0.1) anim.play(Act.wake);
-        else if (idle > (toy == Plaything.none ? 40 : 80) && allowSleep) anim.play(Act.sleep);
+        else if (idle > (toy == Plaything.none ? pers.sleepAfter : pers.sleepToy) && allowSleep) anim.play(Act.sleep);
         else if (toy != Plaything.none && calm > playFrom)
         {
             anim.toys = toy;
-            if (calm < playFrom + playFor) anim.play(Act.play); else { playFrom = calm + random(8, 14); playFor = random(14, 20); anim.play(Act.sit); }
+            if (calm < playFrom + playFor) anim.play(Act.play); else { playFrom = calm + random(8, 14) * pers.playFrom; playFor = random(14, 20) * pers.playFor; anim.play(Act.sit); }
         }
-        else if (idle > 6) { if (idle > nextStretch) { nextStretch = idle + random(14, 24); anim.play(Act.stretch, true); } else anim.play(Act.sit); }
+        else if (idle > pers.sitAfter) { if (idle > nextStretch) { nextStretch = idle + random(14, 24) * pers.stretch; anim.play(Act.stretch, true); } else anim.play(Act.sit); }
         else anim.play(Act.idle);
 
-        anim.gait = anim.act == Act.run ? (float)Math.Min(3.4, Math.Max(2, unit / 120)) : (float)Math.Min(2.6, Math.Max(1.1, unit / 55));
+        anim.gait = (float)(pers.gait * (anim.act == Act.run ? Math.Min(3.4, Math.Max(2, unit / 120)) : Math.Min(2.6, Math.Max(1.1, unit / 55))));
         if (m.scroll != 0) anim.rollSpeed = clamp((float)Math.Abs(m.scroll) * 1.1f + 4, 4, 16) * (m.scroll > 0 ? -1 : 1);
         anim.step((float)dt);
     }

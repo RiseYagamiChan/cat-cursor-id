@@ -10,6 +10,24 @@ struct MouseSample {
     var busy = false, small = false, typed = false
 }
 
+/// How each animal moves: its own pace, turning, gait and patience. Written for this app; the
+/// numbers only scale the cat's behaviour, they never move the goal, so full sensitivity still
+/// lands exactly on the pointer. Cat, bunny and picture keep the original defaults.
+struct Personality {
+    var rate = 1.0, turn = 1.0, gait = 1.0, runAt = 260.0, runKeep = 190.0, sitAfter = 6.0
+    var sleepAfter = 40.0, sleepToy = 80.0, stretch = 1.0, playFrom = 1.0, playFor = 1.0, react = 18.0, zigzag = 0.0
+    static func `for`(_ a: Animal) -> Personality {
+        var p = Personality()
+        switch a {
+        case .dog: p.rate = 1.45; p.turn = 1.35; p.gait = 1.3; p.runAt = 170; p.runKeep = 120; p.sitAfter = 3.5; p.sleepAfter = 55; p.sleepToy = 95; p.stretch = 0.6; p.playFrom = 0.6; p.playFor = 1.25; p.react = 24   // lincah
+        case .bear: p.rate = 0.55; p.turn = 0.55; p.gait = 0.7; p.runAt = 380; p.runKeep = 300; p.sitAfter = 10; p.sleepAfter = 22; p.sleepToy = 45; p.stretch = 1.6; p.playFrom = 1.8; p.playFor = 0.7; p.react = 10      // lambat berat
+        case .fox: p.rate = 1.25; p.turn = 1.6; p.gait = 1.15; p.runAt = 220; p.runKeep = 160; p.sitAfter = 4.5; p.sleepAfter = 35; p.sleepToy = 70; p.stretch = 0.8; p.playFrom = 0.85; p.react = 26; p.zigzag = 1      // gesit, weaves at speed
+        default: break
+        }
+        return p
+    }
+}
+
 /// Decides what the cat does and where it stands. Position is the cat's feet, in screen points.
 final class Follower {
     let anim = Animator()
@@ -17,6 +35,7 @@ final class Follower {
     var size: CGFloat = 1                 // points per rig unit
     var sensitivity: Double = 1           // mouse response: 0.25 slow .. 3 instant
     var allowSleep = true
+    var animal = Animal.cat   // whose personality moves it; set from the current style
     var toy = Plaything.none              // what it plays with when nothing happens
     private(set) var shrink: CGFloat = 1
     private(set) var idle: Double = 0
@@ -34,12 +53,13 @@ final class Follower {
 
     func step(_ dt: Double, _ m: MouseSample) {
         clock += dt; cooldown -= dt; cue = nil
+        let pers = Personality.for(animal)
         let from = last ?? m.p; last = m.p
         let dx = m.p.x - from.x, moved = hypot(dx, m.p.y - from.y)
         let wasIdle = idle
         if moved > 0.5 || m.leftClicks + m.rightClicks + m.otherClicks > 0 || m.scroll != 0 { idle = 0 } else { idle += dt }
-        if idle < wasIdle { nextStretch = .random(in: 12...17) }
-        if idle == 0 || m.typed { if calm > 0 { playFrom = .random(in: 11...14); playFor = .random(in: 14...20) }; calm = 0 } else { calm += dt }
+        if idle < wasIdle { nextStretch = .random(in: 12...17) * pers.stretch }
+        if idle == 0 || m.typed { if calm > 0 { playFrom = .random(in: 11...14) * pers.playFrom; playFor = .random(in: 14...20) * pers.playFor }; calm = 0 } else { calm += dt }
         shrink += ((m.small ? 0.62 : 1) - shrink) * CGFloat(1 - exp(-12 * dt))
         let k = size * shrink, act = anim.act
 
@@ -79,23 +99,30 @@ final class Follower {
             var turn = wrapAngle(wanted - anim.heading)
             // Turn around through the front, so the face stays in view.
             if abs(turn) > 2.2, sin(wanted) < 0.4, sin(anim.heading + turn / 2) > 0.1 { turn -= turn > 0 ? 2 * .pi : -2 * .pi }
-            let maxTurn = Float(dt) * 26, now = max(-maxTurn, min(maxTurn, turn * Float(1 - exp(-32 * dt))))
+            let maxTurn = Float(dt * 26 * pers.turn), now = max(-maxTurn, min(maxTurn, turn * Float(1 - exp(-32 * pers.turn * dt))))
             anim.heading = wrapAngle(anim.heading + now)
             anim.turnRate += (now / Float(dt) - anim.turnRate) * Float(1 - exp(-34 * dt))
         } else { anim.turnRate = 0 }
         let q = paw(anim.heading), goal = CGPoint(x: m.p.x - q.x, y: m.p.y - q.y)
-        let ex = goal.x - pos.x, ey = goal.y - pos.y, err = hypot(ex, ey)
+        var ex = goal.x - pos.x, ey = goal.y - pos.y, err = hypot(ex, ey)
+        let sens = min(3, max(0.25, sensitivity))
+        let fade = min(1, max(0, (3 - sens) / 2.25))   // personality fades out as sensitivity rises, so at full the animal is glued to the pointer exactly as before
+        if pers.zigzag > 0, err > 0 {
+            // A fox weaves: the goal sways sideways while it runs, settling back onto the pointer as it arrives.
+            let sway = sin(clock * 8.5) * 9 * Double(k) * pers.zigzag * fade * min(1, max(0, velocity / 260)) * min(1, max(0, Double(err) / (50 * Double(k))))
+            ex += CGFloat(-sin(anim.heading)) * CGFloat(sway); ey += CGFloat(cos(anim.heading) * 0.62) * CGFloat(sway); err = hypot(ex, ey)
+        }
         gap = dist
         var speed: CGFloat = 0
         // Busy spinning or purring: stay put, but glide along if the pointer leaves.
         let pullIn = locked ? max(0, 1 - 90 / max(err, 1)) : 1
         if pullIn > 0 {
-            let s = min(3, max(0.25, sensitivity)); let f = CGFloat(1 - exp(-(m.left ? 46.0 : 30.0) * s * max(1, s) * dt)) * pullIn   // quadratic above 1: full sensitivity, no visible lag
+            let f = CGFloat(1 - exp(-(m.left ? 46.0 : 30.0) * sens * max(1, sens) * (1 + (pers.rate - 1) * fade) * dt)) * pullIn   // quadratic above 1: full sensitivity, no visible lag
             pos.x += ex * f; pos.y += ey * f
             speed = err * f / CGFloat(dt)
         }
         let unit = speed / k   // rig units per second
-        let push = (Double(unit) - velocity) * (1 - exp(-18 * dt)); velocity += push
+        let push = (Double(unit) - velocity) * (1 - exp(-pers.react * dt)); velocity += push
         anim.push = max(-1, min(1, Float(push / dt) / 2200))
 
         // Pick the move, most urgent first.
@@ -122,19 +149,19 @@ final class Follower {
         else if scrollIdle < 0.32, abs(m.scroll) > 0 || act == .roll { if act != .roll { cue = .roll }; anim.play(.roll) }
         else if moving {
             if act == .sleep, anim.t > 3, dist < 90 * k { anim.play(.wake) }
-            else { anim.play(unit > (act == .run ? 190 : 260) ? .run : .walk) }
+            else { anim.play(unit > (act == .run ? CGFloat(pers.runKeep) : CGFloat(pers.runAt)) ? .run : .walk) }
         }
         else if m.busy { anim.play(.loading) }
         else if act == .sleep, idle < 0.1 { anim.play(.wake) }
-        else if idle > (toy == .none ? 40 : 80), allowSleep { anim.play(.sleep) }
+        else if idle > (toy == .none ? pers.sleepAfter : pers.sleepToy), allowSleep { anim.play(.sleep) }
         else if toy != .none, calm > playFrom {
             anim.toys = toy
-            if calm < playFrom + playFor { anim.play(.play) } else { playFrom = calm + .random(in: 8...14); playFor = .random(in: 14...20); anim.play(.sit) }
+            if calm < playFrom + playFor { anim.play(.play) } else { playFrom = calm + .random(in: 8...14) * pers.playFrom; playFor = .random(in: 14...20) * pers.playFor; anim.play(.sit) }
         }
-        else if idle > 6 { if idle > nextStretch { nextStretch = idle + .random(in: 14...24); anim.play(.stretch, restart: true) } else { anim.play(.sit) } }
+        else if idle > pers.sitAfter { if idle > nextStretch { nextStretch = idle + .random(in: 14...24) * pers.stretch; anim.play(.stretch, restart: true) } else { anim.play(.sit) } }
         else { anim.play(.idle) }
 
-        anim.gait = anim.act == .run ? Float(min(3.4, max(2, unit / 120))) : Float(min(2.6, max(1.1, unit / 55)))
+        anim.gait = Float(pers.gait) * (anim.act == .run ? Float(min(3.4, max(2, unit / 120))) : Float(min(2.6, max(1.1, unit / 55))))
         if m.scroll != 0 { anim.rollSpeed = max(4, min(16, Float(abs(m.scroll)) * 1.1 + 4)) * (m.scroll > 0 ? -1 : 1) }
         anim.step(Float(dt))
     }

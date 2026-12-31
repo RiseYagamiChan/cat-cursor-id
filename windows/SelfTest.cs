@@ -50,6 +50,18 @@ static class SelfTest
         }
         f = Fresh(); s = Go(60, f, (t, i) => At(500, 500)); Check("sits, then sleeps", s.Contains(Act.sit) && f.anim.act == Act.sleep); Check("wakes", Go(0.3, f, (t, i) => At(530, 500)).Contains(Act.wake));
         f = Fresh(); f.allowSleep = false; Check("no nap when off", !Go(60, f, (t, i) => At(500, 500)).Contains(Act.sleep));
+        var dog = Personality.For(Animal.dog); var bear = Personality.For(Animal.bear); var fox = Personality.For(Animal.fox); var cat = Personality.For(Animal.cat);
+        Check("personalities differ", dog.runAt < cat.runAt && bear.runAt > cat.runAt && fox.turn > dog.turn && dog.turn > cat.turn && bear.turn < cat.turn && bear.gait < cat.gait && dog.gait > cat.gait && fox.zigzag > 0 && cat.zigzag == 0 && dog.zigzag == 0 && bear.zigzag == 0);
+        Check("bunny and picture keep the cat defaults", Personality.For(Animal.bunny).runAt == cat.runAt && Personality.For(Animal.picture).sleepAfter == cat.sleepAfter);
+        f = Fresh(); f.animal = Animal.dog; Check("dog runs at a trot", Go(1, f, (t, i) => At(500 + 130 * t, 500)).Contains(Act.run));
+        f = Fresh(); f.animal = Animal.bear; s = Go(1, f, (t, i) => At(500 + 130 * t, 500)); Check("bear only walks at a trot", s.Contains(Act.walk) && !s.Contains(Act.run));
+        f = Fresh(); Check("cat walks at a trot", !Go(1, f, (t, i) => At(500 + 130 * t, 500)).Contains(Act.run));
+        f = Fresh(); f.animal = Animal.dog; Check("dog sits sooner", Go(2.5, f, (t, i) => At(500, 500)).Contains(Act.sit));
+        f = Fresh(); Check("cat still idles then", !Go(2.5, f, (t, i) => At(500, 500)).Contains(Act.sit));
+        f = Fresh(); f.animal = Animal.bear; Go(25, f, (t, i) => At(500, 500)); Check("bear naps sooner", f.anim.act == Act.sleep, f.anim.act);
+        f = Fresh(); Check("cat is still awake then", !Go(25, f, (t, i) => At(500, 500)).Contains(Act.sleep));
+        f = Fresh(); f.animal = Animal.bear; f.sensitivity = 3; Go(0.5, f, (t, i) => At(900, 500)); Check("full sensitivity still glues the bear to the pointer", f.gap < 30, f.gap);
+        f = Fresh(); f.animal = Animal.fox; f.sensitivity = 3; Go(0.5, f, (t, i) => At(900, 500)); Check("full sensitivity still glues the fox, no weaving", f.gap < 30, f.gap);
         Follower Left(Plaything toy) { var q = Fresh(); q.toy = toy; return q; }
         f = Left(Plaything.yarn); Check("does not play too soon", !Go(8, f, (t, i) => At(500, 500)).Contains(Act.play)); s = Go(40, f, (t, i) => At(500, 500));
         Check("plays when left alone, with breaks", s.Contains(Act.play) && s.Contains(Act.sit) && !s.Contains(Act.sleep)); Go(40, f, (t, i) => At(500, 500)); Check("sleeps after playing", f.anim.act == Act.sleep);

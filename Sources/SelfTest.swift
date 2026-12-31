@@ -57,6 +57,12 @@ enum SelfTest {
         f = fresh(); s = run(60, f) { _, _ in at(500, 500) }; check("sits, then sleeps", s.contains(.sit) && f.anim.act == .sleep)
         check("wakes", run(0.3, f) { _, _ in at(530, 500) }.contains(.wake))
         f = fresh(); f.allowSleep = false; check("no nap when off", !run(60, f) { _, _ in at(500, 500) }.contains(.sleep))
+        let dog = Personality.for(.dog), bear = Personality.for(.bear), fox = Personality.for(.fox), cat = Personality.for(.cat)
+        check("personalities differ", dog.runAt < cat.runAt && bear.runAt > cat.runAt && fox.turn > dog.turn && bear.turn < cat.turn && bear.gait < cat.gait && dog.gait > cat.gait && fox.zigzag > 0 && cat.zigzag == 0)
+        f = fresh(); f.animal = .dog; check("dog runs at a trot", run(1, f) { t, _ in at(500 + 130 * t, 500) }.contains(.run))
+        f = fresh(); f.animal = .bear; s = run(1, f) { t, _ in at(500 + 130 * t, 500) }; check("bear only walks at a trot", s.contains(.walk) && !s.contains(.run))
+        f = fresh(); f.animal = .bear; _ = run(25, f) { _, _ in at(500, 500) }; check("bear naps sooner", f.anim.act == .sleep, f.anim.act.rawValue)
+        f = fresh(); f.animal = .bear; f.sensitivity = 3; _ = run(0.5, f) { _, _ in at(900, 500) }; check("full sensitivity still glues the bear to the pointer", f.gap < 30, "gap \(Int(f.gap))")
         func left(_ toy: Plaything) -> Follower { let f = fresh(); f.toy = toy; return f }
         f = left(.yarn); check("does not play too soon", !run(8, f) { _, _ in at(500, 500) }.contains(.play)); s = run(40, f) { _, _ in at(500, 500) }
         check("plays when left alone, with breaks", s.contains(.play) && s.contains(.sit) && !s.contains(.sleep)); _ = run(40, f) { _, _ in at(500, 500) }; check("sleeps after playing", f.anim.act == .sleep)
