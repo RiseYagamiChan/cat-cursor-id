@@ -12,6 +12,7 @@
     "menu.yarnAway": "Ranger la pelote",
     "menu.sounds": "Effets sonores",
     "menu.customize": "Personnaliser…",
+    "menu.update": "Rechercher des mises à jour…",
     "menu.quit": "Quitter Cat Cursor",
     "menu.hide": "Masquer Cat Cursor",
     "menu.edit": "Édition",
@@ -114,6 +115,7 @@
     "cursor.sounds": "Effets sonores",
     "cursor.volume": "Volume",
     "cursor.login": "Ouvrir à l'ouverture de session",
+    "cursor.autoUpdate": "Rechercher les mises à jour automatiquement",
     "cursor.loginRefused": "Windows a refusé : {reason}",
     "toy.title": "Quand vous n'êtes pas là, il joue avec",
     "toy.note": "Après quelques secondes de calme. Il s'arrête dès que vous bougez la souris ou tapez.",
@@ -192,6 +194,9 @@
     "word.brrr": "BRRR !",
     "word.boom": "BOUM !",
     "word.poof": "POUF !",
-    "word.tada": "TA-DAM !"
+    "word.tada": "TA-DAM !",
+    "update.available": "Cat Cursor {version} est prêt (vous avez {current}). Le télécharger et redémarrer maintenant ? Vos réglages sont conservés.",
+    "update.latest": "Cat Cursor {version} est déjà le plus récent.",
+    "update.failed": "La mise à jour a échoué : {reason}"
   }
 }

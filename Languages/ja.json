@@ -12,6 +12,7 @@
     "menu.yarnAway": "毛糸玉を片づける",
     "menu.sounds": "効果音",
     "menu.customize": "カスタマイズ…",
+    "menu.update": "アップデートを確認…",
     "menu.quit": "Cat Cursorを終了",
     "menu.hide": "Cat Cursorを隠す",
     "menu.edit": "編集",
@@ -114,6 +115,7 @@
     "cursor.sounds": "効果音",
     "cursor.volume": "音量",
     "cursor.login": "ログイン時に開く",
+    "cursor.autoUpdate": "自動でアップデートを確認",
     "cursor.loginRefused": "Windowsに拒否されました：{reason}",
     "toy.title": "ひとりのときのおもちゃ",
     "toy.note": "しばらく操作がないと遊びはじめます。マウスを動かすか文字を打つと、すぐにやめます。",
@@ -192,6 +194,9 @@
     "word.brrr": "ブルブル！",
     "word.boom": "ドーン！",
     "word.poof": "ドロン！",
-    "word.tada": "ジャーン！"
+    "word.tada": "ジャーン！",
+    "update.available": "Cat Cursor {version} が用意できました（現在 {current}）。ダウンロードして今すぐ再起動しますか？設定はそのままです。",
+    "update.latest": "Cat Cursor {version} がすでに最新です。",
+    "update.failed": "アップデートできませんでした: {reason}"
   }
 }

@@ -12,6 +12,7 @@
     "menu.yarnAway": "收起毛线球",
     "menu.sounds": "音效",
     "menu.customize": "自定义…",
+    "menu.update": "检查更新…",
     "menu.quit": "退出 Cat Cursor",
     "menu.hide": "隐藏 Cat Cursor",
     "menu.edit": "编辑",
@@ -114,6 +115,7 @@
     "cursor.sounds": "音效",
     "cursor.volume": "音量",
     "cursor.login": "登录时自动打开",
+    "cursor.autoUpdate": "自动检查更新",
     "cursor.loginRefused": "Windows 不允许此操作：{reason}",
     "toy.title": "你不在时，它玩",
     "toy.note": "安静几秒后开始。你一动鼠标或打字，它就停下。",
@@ -192,6 +194,9 @@
     "word.brrr": "好冷！",
     "word.boom": "轰！",
     "word.poof": "噗！",
-    "word.tada": "当当！"
+    "word.tada": "当当！",
+    "update.available": "Cat Cursor {version} 已准备好（你的是 {current}）。现在下载并重新启动吗？你的设置会保留。",
+    "update.latest": "Cat Cursor {version} 已经是最新版。",
+    "update.failed": "更新失败：{reason}"
   }
 }

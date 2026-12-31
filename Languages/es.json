@@ -12,6 +12,7 @@
     "menu.yarnAway": "Guardar el ovillo",
     "menu.sounds": "Efectos de sonido",
     "menu.customize": "Personalizar…",
+    "menu.update": "Buscar actualizaciones…",
     "menu.quit": "Salir de Cat Cursor",
     "menu.hide": "Ocultar Cat Cursor",
     "menu.edit": "Edición",
@@ -114,6 +115,7 @@
     "cursor.sounds": "Efectos de sonido",
     "cursor.volume": "Volumen",
     "cursor.login": "Abrir al iniciar sesión",
+    "cursor.autoUpdate": "Buscar actualizaciones automáticamente",
     "cursor.loginRefused": "Windows no lo ha permitido: {reason}",
     "toy.title": "Cuando no estás, juega con",
     "toy.note": "Tras unos segundos de calma. Para en cuanto mueves el ratón o escribes.",
@@ -192,6 +194,9 @@
     "word.brrr": "¡BRRR!",
     "word.boom": "¡BUM!",
     "word.poof": "¡PUF!",
-    "word.tada": "¡TACHÁN!"
+    "word.tada": "¡TACHÁN!",
+    "update.available": "Cat Cursor {version} está listo (tienes {current}). ¿Descargarlo y reiniciar ahora? Tus ajustes se conservan.",
+    "update.latest": "Cat Cursor {version} ya es el más nuevo.",
+    "update.failed": "La actualización no funcionó: {reason}"
   }
 }

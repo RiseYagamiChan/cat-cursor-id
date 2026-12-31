@@ -42,7 +42,13 @@ static class Program
 
     static int Run(string[] args)
     {
-        using (var one = new Mutex(true, Id, out bool first)) using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, Id + ".Show"))
+        Mutex one = null; bool first = false;
+        for (int i = 0; i < 100 && !first; i++)        // after an update the old copy may still be closing
+        {
+            one = new Mutex(true, Id, out first);
+            if (!first) { one.Dispose(); one = null; if (!args.Contains("--after-update")) break; Thread.Sleep(100); }
+        }
+        using (one) using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, Id + ".Show"))
         {
             if (!first) { show.Set(); return 0; }       // already running: just open its window
             AppDomain.CurrentDomain.UnhandledException += (o, e) => SystemPointer.Restore(true);
@@ -54,6 +60,7 @@ static class Program
             model.Toggled += () => { if (model.set.enabled) overlay.Start(); else overlay.Stop(); };
             if (model.set.enabled) overlay.Start();
             if (!args.Contains("--background")) tray.OpenStudio();
+            Updater.Start(model, app);
             app.SessionEnding += (o, e) => { overlay.Stop(); model.Save(); };
             var wait = ThreadPool.RegisterWaitForSingleObject(show, (o, t) => app.Dispatcher.BeginInvoke(new Action(tray.OpenStudio)), null, -1, false);
             app.Run();
@@ -111,7 +118,7 @@ sealed class Tray : NativeWindow, IDisposable
         l.Add(styles);
         Add(Lang.L(overlay.HasYarn ? "menu.yarnAway" : "menu.yarnThrow"), overlay.ToggleYarn, ok: model.set.enabled);
         Add(Lang.L("menu.sounds"), () => { model.set.sounds = !model.set.sounds; model.SaveSoon(); model.Sound(Act.meow); }, model.set.sounds); l.Add(new ToolStripSeparator());
-        Add(Lang.L("menu.customize"), OpenStudio); Add(Lang.L("menu.quit"), app.Shutdown);
+        Add(Lang.L("menu.customize"), OpenStudio); Add(Lang.L("menu.update"), () => Updater.Check(true)); Add(Lang.L("menu.quit"), app.Shutdown);
     }
     public void OpenStudio()
     {

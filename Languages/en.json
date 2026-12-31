@@ -18,6 +18,7 @@
     "menu.sounds": "Sound effects",
     "menu.sounds.mac": "Sound Effects",
     "menu.customize": "Customize…",
+    "menu.update": "Check for updates…",
     "menu.quit": "Quit Cat Cursor",
     "menu.hide": "Hide Cat Cursor",
     "menu.edit": "Edit",
@@ -120,6 +121,7 @@
     "cursor.sounds": "Sound effects",
     "cursor.volume": "Volume",
     "cursor.login": "Open when I log in",
+    "cursor.autoUpdate": "Check for updates automatically",
     "cursor.login.windows": "Open when I sign in",
     "cursor.loginRefused": "Windows didn't allow that: {reason}",
     "toy.title": "When you are away, it plays with",
@@ -199,6 +201,9 @@
     "word.brrr": "BRRR!",
     "word.boom": "BOOM!",
     "word.poof": "POOF!",
-    "word.tada": "TA-DA!"
+    "word.tada": "TA-DA!",
+    "update.available": "Cat Cursor {version} is ready (you have {current}). Download it and restart now? Your settings stay.",
+    "update.latest": "Cat Cursor {version} is already the newest.",
+    "update.failed": "The update didn't work: {reason}"
   }
 }
