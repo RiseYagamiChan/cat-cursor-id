@@ -120,9 +120,9 @@ sealed class Overlay
                 if (script == null && follower.cue is Act cue) model.Sound(cue);
                 if (follower.idle < 0.05 || deaf || follower.calm > 30 && follower.anim.act == Act.play) typing = false;     // long over: come back and play
 
-                // The arrow becomes the dot. Asked again now and then, because Windows reloads its pointers when the theme changes.
-                string want = script != null || !model.set.hidePointer || away ? "own" : (model.set.showDot && !typing ? "dot" : "none") + S;
-                if (want != pointer || raise > 2) { if (want == "own") SystemPointer.Restore(); else SystemPointer.Replace(want.StartsWith("dot"), S); pointer = want; }
+                // Hiding the arrow hides the dot too: the cat is the whole pointer. Asked again now and then, because Windows reloads its pointers when the theme changes.
+                string want = script != null || !model.set.hidePointer || away ? "own" : "none" + S;
+                if (want != pointer || raise > 2) { if (want == "own") SystemPointer.Restore(); else SystemPointer.Replace(false, S); pointer = want; }
                 if (raise > 2) raise = 0;
 
                 fade += ((typing || away ? 0 : 1) - fade) * (1 - Math.Exp(-10 * dt));

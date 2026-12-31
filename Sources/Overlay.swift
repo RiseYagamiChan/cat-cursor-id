@@ -126,7 +126,7 @@ final class Overlay: NSObject {
         let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
         menuOpen = list.contains { ($0[kCGWindowLayer as String] as? Int) == 101 }
         // Only the arrow is replaced. Text, hand and resize pointers carry meaning, so show those as they are.
-        if model.showDot, let c = NSCursor.currentSystem {
+        if false, let c = NSCursor.currentSystem {   // dot retired while the arrow is hidden
             let sig = Self.signature(c)
             if sig != glyphSig {
                 glyphSig = sig
@@ -175,7 +175,7 @@ final class Overlay: NSObject {
         cat.render(follower.anim, model.current)
         power.step(dt, model.current, follower, k: q, alpha: win.alphaValue)
 
-        let showDot = model.showDot && model.hidePointer && !typingHidden
+        let showDot = false   // hiding the arrow hides the dot too: the cat is the whole pointer
         dotWin.alphaValue = showDot ? 1 : 0
         dotWin.setFrameOrigin(CGPoint(x: m.p.x - 48, y: m.p.y - 48))
         yarn.step(dt, pointer: m.p, held: m.left, catDrag: false)

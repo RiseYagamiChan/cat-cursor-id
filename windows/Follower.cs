@@ -76,9 +76,9 @@ sealed class Follower
             float turn = wrapAngle(wanted - anim.heading);
             // Turn around through the front, so the face stays in view.
             if (abs(turn) > 2.2f && sin(wanted) < 0.4f && sin(anim.heading + turn / 2) > 0.1f) turn -= turn > 0 ? 2 * PI : -2 * PI;
-            float maxTurn = (float)dt * 15, now = clamp(turn * (float)(1 - Math.Exp(-18 * dt)), -maxTurn, maxTurn);
+            float maxTurn = (float)dt * 26, now = clamp(turn * (float)(1 - Math.Exp(-32 * dt)), -maxTurn, maxTurn);
             anim.heading = wrapAngle(anim.heading + now);
-            anim.turnRate += (now / (float)dt - anim.turnRate) * (float)(1 - Math.Exp(-20 * dt));
+            anim.turnRate += (now / (float)dt - anim.turnRate) * (float)(1 - Math.Exp(-34 * dt));
         }
         else anim.turnRate = 0;
         var g = Rig.ProjectGround(cos(anim.heading) * 33, sin(anim.heading) * 33);
@@ -88,12 +88,12 @@ sealed class Follower
         double pullIn = locked ? Math.Max(0, 1 - 90 / Math.Max(err, 1)) : 1;
         if (pullIn > 0)
         {
-            double rate = (m.left ? 34.0 : 20.0) * Math.Max(0.25, Math.Min(3, sensitivity));
+            double s = Math.Max(0.25, Math.Min(3, sensitivity)); double rate = (m.left ? 46.0 : 30.0) * s * Math.Max(1, s);   // above 1 it grows quadratically, so full sensitivity lands on the pointer with no visible lag
             double f = (1 - Math.Exp(-rate * dt)) * pullIn;
             pos.x += ex * f; pos.y += ey * f; speed = err * f / dt;
         }
         double unit = speed / k;        // rig units per second
-        double push = (unit - velocity) * (1 - Math.Exp(-9 * dt)); velocity += push;
+        double push = (unit - velocity) * (1 - Math.Exp(-18 * dt)); velocity += push;
         anim.push = clamp((float)(push / dt) / 2200, -1, 1);
 
         // Pick the move, most urgent first.

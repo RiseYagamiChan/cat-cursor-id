@@ -118,7 +118,7 @@ static class SelfTest
 
         // Real input, sent through Windows itself
         long arrow = SystemPointer.Fingerprint(); seen.Clear(); o = new Overlay(model); o.watch = (t, s, f) => { lock (seen) seen.Add(f.anim.act); };
-        o.Start(); Thread.Sleep(1500); long dot = SystemPointer.Fingerprint(); Check("the arrow turns into a dot", dot != arrow);
+        o.Start(); Thread.Sleep(1500); long hidden = SystemPointer.Fingerprint(); Check("the arrow hides with no dot, the cat is the pointer", hidden != arrow);
         void Send(int x, int y, int data, int flags) => Native.SendInput(1, new[] { new Native.MOUSEINPUT { dx = x, dy = y, data = data, flags = flags } }, System.Runtime.InteropServices.Marshal.SizeOf(typeof(Native.MOUSEINPUT)));
         void Move(double x, double y) => Send((int)(x * 65535), (int)(y * 65535), 0, 0x8001);
         bool Saw(Act a) { lock (seen) return seen.Contains(a); }
@@ -132,11 +132,11 @@ static class SelfTest
         void Key() { foreach (int up in new[] { 0, 2 }) Native.SendInput(1, new[] { new Native.MOUSEINPUT { type = (IntPtr)1, dx = 0x10, dy = up } }, System.Runtime.InteropServices.Marshal.SizeOf(typeof(Native.MOUSEINPUT))); }
         bool Soon(Func<bool> f) => SpinWait.SpinUntil(() => { Thread.Sleep(30); return f(); }, 3000);
         Check("asks Windows what it may hear", Reach.Now() == Hearing.all, Reach.Now());
-        Key(); Check("typing hides the dot", Soon(() => SystemPointer.Fingerprint() != dot && SystemPointer.Fingerprint() != arrow));
-        o.hearing = () => Hearing.administrator; Check("the dot is back in an administrator program", Soon(() => SystemPointer.Fingerprint() == dot));
-        Key(); Thread.Sleep(700); Check("and stays there", SystemPointer.Fingerprint() == dot);
+        Key(); Check("typing keeps the pointer hidden", Soon(() => SystemPointer.Fingerprint() == hidden));
+        o.hearing = () => Hearing.administrator; Check("no dot in an administrator program either", Soon(() => SystemPointer.Fingerprint() == hidden));
+        Key(); Thread.Sleep(700); Check("and stays hidden there", SystemPointer.Fingerprint() == hidden);
         o.hearing = () => Hearing.elsewhere; Check("the permission screen gets the normal arrow", Soon(() => SystemPointer.Fingerprint() == arrow));
-        o.hearing = () => Hearing.all; Check("and the dot returns after it", Soon(() => SystemPointer.Fingerprint() == dot));
+        o.hearing = () => Hearing.all; Check("and the pointer hides again after it", Soon(() => SystemPointer.Fingerprint() == hidden));
         o.Stop(); Check("gives the arrow back", SystemPointer.Fingerprint() == arrow); Check("no errors", o.failed == null, o.failed);
         File.WriteAllText(Path.Combine(dir, "screen.txt"), log.ToString()); return ok;
     }

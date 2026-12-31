@@ -79,9 +79,9 @@ final class Follower {
             var turn = wrapAngle(wanted - anim.heading)
             // Turn around through the front, so the face stays in view.
             if abs(turn) > 2.2, sin(wanted) < 0.4, sin(anim.heading + turn / 2) > 0.1 { turn -= turn > 0 ? 2 * .pi : -2 * .pi }
-            let maxTurn = Float(dt) * 15, now = max(-maxTurn, min(maxTurn, turn * Float(1 - exp(-18 * dt))))
+            let maxTurn = Float(dt) * 26, now = max(-maxTurn, min(maxTurn, turn * Float(1 - exp(-32 * dt))))
             anim.heading = wrapAngle(anim.heading + now)
-            anim.turnRate += (now / Float(dt) - anim.turnRate) * Float(1 - exp(-20 * dt))
+            anim.turnRate += (now / Float(dt) - anim.turnRate) * Float(1 - exp(-34 * dt))
         } else { anim.turnRate = 0 }
         let q = paw(anim.heading), goal = CGPoint(x: m.p.x - q.x, y: m.p.y - q.y)
         let ex = goal.x - pos.x, ey = goal.y - pos.y, err = hypot(ex, ey)
@@ -90,12 +90,12 @@ final class Follower {
         // Busy spinning or purring: stay put, but glide along if the pointer leaves.
         let pullIn = locked ? max(0, 1 - 90 / max(err, 1)) : 1
         if pullIn > 0 {
-            let f = CGFloat(1 - exp(-(m.left ? 34.0 : 20.0) * min(3, max(0.25, sensitivity)) * dt)) * pullIn
+            let s = min(3, max(0.25, sensitivity)); let f = CGFloat(1 - exp(-(m.left ? 46.0 : 30.0) * s * max(1, s) * dt)) * pullIn   // quadratic above 1: full sensitivity, no visible lag
             pos.x += ex * f; pos.y += ey * f
             speed = err * f / CGFloat(dt)
         }
         let unit = speed / k   // rig units per second
-        let push = (Double(unit) - velocity) * (1 - exp(-9 * dt)); velocity += push
+        let push = (Double(unit) - velocity) * (1 - exp(-18 * dt)); velocity += push
         anim.push = max(-1, min(1, Float(push / dt) / 2200))
 
         // Pick the move, most urgent first.
