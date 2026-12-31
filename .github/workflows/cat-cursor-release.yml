@@ -1,0 +1,60 @@
+name: Release Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release.yml']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: windows, shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          dotnet build -c Release -o out -nologo -v q
+          if ($LASTEXITCODE) { exit 1 }
+          if (!(Test-Path cat.ico)) {
+            $p = Start-Process "out/Meow Cursor.exe" -ArgumentList '--icon', 'cat.ico' -Wait -PassThru
+            if ($p.ExitCode) { Get-Content "$env:TEMP/catcursor-error.txt"; exit 1 }
+            dotnet build -c Release -o out -nologo -v q
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          Get-ChildItem out | Format-Table Name, Length
+      - name: Package
+        run: |
+          $files = @("out/Meow Cursor.exe")
+          if (Test-Path "out/Meow Cursor.exe.config") { $files += "out/Meow Cursor.exe.config" }
+          Compress-Archive -Path $files -DestinationPath ../Meow-Cursor-Windows.zip -Force
+          Get-Item ../Meow-Cursor-Windows.zip | Format-Table Name, Length
+      - name: Publish release v1.5.0-id
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = @"
+          Meow Cursor v1.5.0-id — Windows (Bahasa Indonesia)
+
+          - Sensitivitas penuh sekarang benar-benar nempel ke mouse, tanpa delay (respon naik kuadrat di atas 1, smoothing dikurangi)
+          - Sembunyikan panah mouse = titiknya ikut hilang otomatis, kucingnya full jadi mouse
+          - Rebranding: sekarang namanya Meow Cursor, exe-nya Meow Cursor.exe, setting lama otomatis kebawa
+          - Auto update: aplikasi memeriksa release GitHub sendiri, tinggal klik Ya untuk download dan restart (bisa dimatikan di pengaturan)
+          - Bahasa Indonesia bisa dipilih di pengaturan (bahasa lain tetap ada)
+          - Kotak hitam di belakang kucing pas diam diperbaiki
+
+          Cara pakai: download Meow-Cursor-Windows.zip, extract, jalankan Meow Cursor.exe.
+          Windows mungkin menampilkan peringatan karena aplikasinya belum ditandatangani: klik More info lalu Run anyway.
+          "@
+          gh release view v1.5.0-id *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload v1.5.0-id Meow-Cursor-Windows.zip --clobber
+            if ($LASTEXITCODE) { exit 1 }
+            gh release edit v1.5.0-id --draft=false --title "Meow Cursor v1.5.0-id — Windows (Bahasa Indonesia)" --notes $notes
+          } else {
+            gh release create v1.5.0-id Meow-Cursor-Windows.zip --title "Meow Cursor v1.5.0-id — Windows (Bahasa Indonesia)" --notes $notes
+          }
+          if ($LASTEXITCODE) { exit 1 }
+          gh release view v1.5.0-id
