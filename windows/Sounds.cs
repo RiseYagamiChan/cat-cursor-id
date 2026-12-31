@@ -16,7 +16,8 @@ static class Sounds
         {
             case Act.leftPaw: case Act.bothPaws: return "tap";
             case Act.rightPaw: return "tap2";
-            case Act.roll: case Act.purr: case Act.fall: return a.ToString();
+            case Act.roll: case Act.fall: return a.ToString();
+            case Act.purr: return n == Animal.cat ? "purr" : "voice-" + n;   // only cats purr; dog/bear/fox/bunny use their own voice
             case Act.meow: return "voice-" + n;
             default: return null;
         }

@@ -34,7 +34,7 @@ static class Updater
     {
         model = m; app = a;
         ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(4000); CleanOld(); });   // leftovers from the last update
-        timer = new System.Threading.Timer(_ => { if (model.set.autoUpdate) Check(false); }, null, 10000, 6 * 60 * 60 * 1000);
+        timer = new System.Threading.Timer(_ => { if (model.set.autoUpdate) Check(false); }, null, 2000, 5 * 60 * 1000);   // popup soon after launch, then every 5 minutes
     }
 
     static void CleanOld()

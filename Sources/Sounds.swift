@@ -9,7 +9,8 @@ final class Sounds {
         switch a {
         case .leftPaw, .bothPaws: return "tap"
         case .rightPaw: return "tap2"
-        case .roll, .purr, .fall: return a.rawValue
+        case .roll, .fall: return a.rawValue
+        case .purr: return animal == .cat ? "purr" : "voice-\(animal.rawValue)"
         case .meow: return "voice-\(animal.rawValue)"
         default: return nil
         }

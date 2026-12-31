@@ -70,7 +70,7 @@ sealed class Model
     Style Find() => custom.Concat(Style.Builtins).FirstOrDefault(x => x.id == set.selected) ?? Style.Builtins[0];
     public IEnumerable<Style> All => Style.Builtins.Concat(custom);
     void Touch() { now = Find(); SaveSoon(); Changed?.Invoke(); }
-    public void Select(string id) { set.selected = id; Touch(); }
+    public void Select(string id) { set.selected = id; Touch(); Sound(Act.meow); }   // hear the chosen animal right away
 
     /// Changing a built-in style makes a copy first, so the originals always stay.
     public void Edit(Action<Style> change)
