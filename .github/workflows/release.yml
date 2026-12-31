@@ -30,30 +30,29 @@ jobs:
           if (Test-Path "out/Cat Cursor.exe.config") { $files += "out/Cat Cursor.exe.config" }
           Compress-Archive -Path $files -DestinationPath ../Cat-Cursor-Windows.zip -Force
           Get-Item ../Cat-Cursor-Windows.zip | Format-Table Name, Length
-      - name: Publish release v1.4.1-id
+      - name: Publish release v1.4.2-id
         working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $notes = @"
-          Cat Cursor v1.4.1-id — Windows (Bahasa Indonesia)
+          Cat Cursor v1.4.2-id — Windows (Bahasa Indonesia)
 
+          - Sensitivitas penuh sekarang benar-benar nempel ke mouse, tanpa delay (respon naik kuadrat di atas 1, smoothing dikurangi)
+          - Sembunyikan panah mouse = titiknya ikut hilang otomatis, kucingnya full jadi mouse
           - Bahasa Indonesia bisa dipilih di pengaturan (bahasa lain tetap ada)
-          - Pilihan sembunyikan panah mouse, jadi kucingnya yang jadi mouse
-          - Sensitivitas respon gerak mouse bisa diatur
-          - Gerak lebih responsif, tanpa delay
           - Kotak hitam di belakang kucing pas diam diperbaiki
 
           Cara pakai: download Cat-Cursor-Windows.zip, extract, jalankan Cat Cursor.exe.
           Windows mungkin menampilkan peringatan karena aplikasinya belum ditandatangani: klik More info lalu Run anyway.
           "@
-          gh release view v1.4.1-id *> $null
+          gh release view v1.4.2-id *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload v1.4.1-id Cat-Cursor-Windows.zip --clobber
+            gh release upload v1.4.2-id Cat-Cursor-Windows.zip --clobber
             if ($LASTEXITCODE) { exit 1 }
-            gh release edit v1.4.1-id --draft=false --title "Cat Cursor v1.4.1-id — Windows (Bahasa Indonesia)" --notes $notes
+            gh release edit v1.4.2-id --draft=false --title "Cat Cursor v1.4.2-id — Windows (Bahasa Indonesia)" --notes $notes
           } else {
-            gh release create v1.4.1-id Cat-Cursor-Windows.zip --title "Cat Cursor v1.4.1-id — Windows (Bahasa Indonesia)" --notes $notes
+            gh release create v1.4.2-id Cat-Cursor-Windows.zip --title "Cat Cursor v1.4.2-id — Windows (Bahasa Indonesia)" --notes $notes
           }
           if ($LASTEXITCODE) { exit 1 }
-          gh release view v1.4.1-id
+          gh release view v1.4.2-id
