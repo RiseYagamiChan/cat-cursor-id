@@ -16,7 +16,7 @@ using System.Windows.Forms;
 static class Updater
 {
     const string Repo = "RiseYagamiChan/cat-cursor-id", Asset = "Cat-Cursor-Windows.zip";
-    static Model model; static System.Windows.Application app; static Timer timer;
+    static Model model; static System.Windows.Application app; static System.Threading.Timer timer;
     static int busy; static string asked;      // one check at a time; ask once per version per run
 
     public static Version Current { get { var v = Assembly.GetExecutingAssembly().GetName().Version; return new Version(v.Major, v.Minor, Math.Max(0, v.Build)); } }
@@ -34,7 +34,7 @@ static class Updater
     {
         model = m; app = a;
         ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(4000); CleanOld(); });   // leftovers from the last update
-        timer = new Timer(_ => { if (model.set.autoUpdate) Check(false); }, null, 10000, 6 * 60 * 60 * 1000);
+        timer = new System.Threading.Timer(_ => { if (model.set.autoUpdate) Check(false); }, null, 10000, 6 * 60 * 60 * 1000);
     }
 
     static void CleanOld()
