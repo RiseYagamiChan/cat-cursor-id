@@ -22,13 +22,22 @@ sealed class Surface : IDisposable
     }
     public unsafe void Clear() { var p = (uint*)bits; for (int i = 0; i < w * h; i++) p[i] = 0; }
     /// GDI+ drawing over this premultiplied surface can turn untouched transparent pixels opaque black
-    /// (the black box behind an idle cat). Snapshot before GDI+, then restore those pixels after.
-    public unsafe uint[] Snapshot() { var a = new uint[w * h]; fixed (uint* q = a) System.Buffer.MemoryCopy((void*)bits, q, a.Length * 4, a.Length * 4); return a; }
-    public unsafe void RestoreTransparent(uint[] before)
+    /// (the black box behind an idle cat). Remember which pixels were transparent before GDI+, then
+    /// restore those pixels after. Only the alpha byte is kept, in a buffer reused every frame, so
+    /// the live overlay and the settings preview do not allocate a full copy per frame.
+    byte[] alpha;
+    public unsafe byte[] Snapshot()
+    {
+        if (alpha == null || alpha.Length < w * h) alpha = new byte[w * h];
+        var p = (byte*)bits;
+        for (int i = 0; i < w * h; i++) alpha[i] = p[i * 4 + 3];
+        return alpha;
+    }
+    public unsafe void RestoreTransparent(byte[] before)
     {
         var p = (uint*)bits;
         for (int i = 0; i < w * h && i < before.Length; i++)
-            if ((before[i] >> 24) == 0 && p[i] == 0xFF000000) p[i] = 0;
+            if (before[i] == 0 && p[i] == 0xFF000000) p[i] = 0;
     }
     public void Dispose() { bmp.Dispose(); Native.SelectObject(dc, old); Native.DeleteObject(dib); Native.DeleteDC(dc); }
 }
