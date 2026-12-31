@@ -1,0 +1,59 @@
+name: Release Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release.yml']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: windows, shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          dotnet build -c Release -o out -nologo -v q
+          if ($LASTEXITCODE) { exit 1 }
+          if (!(Test-Path cat.ico)) {
+            $p = Start-Process "out/Cat Cursor.exe" -ArgumentList '--icon', 'cat.ico' -Wait -PassThru
+            if ($p.ExitCode) { Get-Content "$env:TEMP/catcursor-error.txt"; exit 1 }
+            dotnet build -c Release -o out -nologo -v q
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          Get-ChildItem out | Format-Table Name, Length
+      - name: Package
+        run: |
+          $files = @("out/Cat Cursor.exe")
+          if (Test-Path "out/Cat Cursor.exe.config") { $files += "out/Cat Cursor.exe.config" }
+          Compress-Archive -Path $files -DestinationPath ../Cat-Cursor-Windows.zip -Force
+          Get-Item ../Cat-Cursor-Windows.zip | Format-Table Name, Length
+      - name: Publish release v1.4.1-id
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = @"
+          Cat Cursor v1.4.1-id — Windows (Bahasa Indonesia)
+
+          - Bahasa Indonesia bisa dipilih di pengaturan (bahasa lain tetap ada)
+          - Pilihan sembunyikan panah mouse, jadi kucingnya yang jadi mouse
+          - Sensitivitas respon gerak mouse bisa diatur
+          - Gerak lebih responsif, tanpa delay
+          - Kotak hitam di belakang kucing pas diam diperbaiki
+
+          Cara pakai: download Cat-Cursor-Windows.zip, extract, jalankan Cat Cursor.exe.
+          Windows mungkin menampilkan peringatan karena aplikasinya belum ditandatangani: klik More info lalu Run anyway.
+          "@
+          gh release view v1.4.1-id *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload v1.4.1-id Cat-Cursor-Windows.zip --clobber
+            if ($LASTEXITCODE) { exit 1 }
+            gh release edit v1.4.1-id --draft=false --title "Cat Cursor v1.4.1-id — Windows (Bahasa Indonesia)" --notes $notes
+          } else {
+            gh release create v1.4.1-id Cat-Cursor-Windows.zip --title "Cat Cursor v1.4.1-id — Windows (Bahasa Indonesia)" --notes $notes
+          }
+          if ($LASTEXITCODE) { exit 1 }
+          gh release view v1.4.1-id
