@@ -13,8 +13,8 @@
     "menu.sounds": "Effets sonores",
     "menu.customize": "Personnaliser…",
     "menu.update": "Rechercher des mises à jour…",
-    "menu.quit": "Quitter Cat Cursor",
-    "menu.hide": "Masquer Cat Cursor",
+    "menu.quit": "Quitter Meow Cursor",
+    "menu.hide": "Masquer Meow Cursor",
     "menu.edit": "Édition",
     "menu.undo": "Annuler",
     "menu.cut": "Couper",
@@ -135,7 +135,7 @@
     "reacts.opening": "Une app s'ouvre : patiente avec vous",
     "reacts.alone": "Laissé seul : s'assoit, joue, puis dort",
     "cursor.shortcut": "{keys} active ou désactive le chat, où que vous soyez.",
-    "error.stopped": "Cat Cursor a dû s'arrêter : {reason}",
+    "error.stopped": "Meow Cursor a dû s'arrêter : {reason}",
     "error.details": "Les détails sont dans {file}",
     "animal.cat": "Chat",
     "animal.fox": "Renard",
@@ -195,8 +195,8 @@
     "word.boom": "BOUM !",
     "word.poof": "POUF !",
     "word.tada": "TA-DAM !",
-    "update.available": "Cat Cursor {version} est prêt (vous avez {current}). Le télécharger et redémarrer maintenant ? Vos réglages sont conservés.",
-    "update.latest": "Cat Cursor {version} est déjà le plus récent.",
+    "update.available": "Meow Cursor {version} est prêt (vous avez {current}). Le télécharger et redémarrer maintenant ? Vos réglages sont conservés.",
+    "update.latest": "Meow Cursor {version} est déjà le plus récent.",
     "update.failed": "La mise à jour a échoué : {reason}"
   }
 }

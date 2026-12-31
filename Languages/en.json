@@ -19,8 +19,8 @@
     "menu.sounds.mac": "Sound Effects",
     "menu.customize": "Customize…",
     "menu.update": "Check for updates…",
-    "menu.quit": "Quit Cat Cursor",
-    "menu.hide": "Hide Cat Cursor",
+    "menu.quit": "Quit Meow Cursor",
+    "menu.hide": "Hide Meow Cursor",
     "menu.edit": "Edit",
     "menu.undo": "Undo",
     "menu.cut": "Cut",
@@ -142,7 +142,7 @@
     "reacts.opening": "An app opening: waits with you",
     "reacts.alone": "Left alone: sits, plays, then sleeps",
     "cursor.shortcut": "{keys} turns the cat on or off from anywhere.",
-    "error.stopped": "Cat Cursor had to stop: {reason}",
+    "error.stopped": "Meow Cursor had to stop: {reason}",
     "error.details": "The details are in {file}",
     "animal.cat": "Cat",
     "animal.fox": "Fox",
@@ -202,8 +202,8 @@
     "word.boom": "BOOM!",
     "word.poof": "POOF!",
     "word.tada": "TA-DA!",
-    "update.available": "Cat Cursor {version} is ready (you have {current}). Download it and restart now? Your settings stay.",
-    "update.latest": "Cat Cursor {version} is already the newest.",
+    "update.available": "Meow Cursor {version} is ready (you have {current}). Download it and restart now? Your settings stay.",
+    "update.latest": "Meow Cursor {version} is already the newest.",
     "update.failed": "The update didn't work: {reason}"
   }
 }

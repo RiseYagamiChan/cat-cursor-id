@@ -3,7 +3,7 @@
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
     <OutputType>WinExe</OutputType>
-    <AssemblyName>Cat Cursor</AssemblyName>
+    <AssemblyName>Meow Cursor</AssemblyName>
     <RootNamespace>CatCursor</RootNamespace>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
@@ -15,9 +15,9 @@
     <DebugType>none</DebugType>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon Condition="Exists('cat.ico')">cat.ico</ApplicationIcon>
-    <Version>1.4.2</Version>
-    <Product>Cat Cursor</Product>
-    <AssemblyTitle>Cat Cursor</AssemblyTitle>
+    <Version>1.5.0</Version>
+    <Product>Meow Cursor</Product>
+    <AssemblyTitle>Meow Cursor</AssemblyTitle>
     <Company>brocketdesign</Company>
     <GenerateSupportedRuntime>true</GenerateSupportedRuntime>
   </PropertyGroup>

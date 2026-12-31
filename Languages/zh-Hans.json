@@ -13,8 +13,8 @@
     "menu.sounds": "音效",
     "menu.customize": "自定义…",
     "menu.update": "检查更新…",
-    "menu.quit": "退出 Cat Cursor",
-    "menu.hide": "隐藏 Cat Cursor",
+    "menu.quit": "退出 Meow Cursor",
+    "menu.hide": "隐藏 Meow Cursor",
     "menu.edit": "编辑",
     "menu.undo": "撤销",
     "menu.cut": "剪切",
@@ -135,7 +135,7 @@
     "reacts.opening": "打开应用：陪你一起等",
     "reacts.alone": "一直不动：先坐下，玩一会儿，再睡觉",
     "cursor.shortcut": "在任何地方按 {keys} 都可以开启或关闭猫猫。",
-    "error.stopped": "Cat Cursor 不得不停止运行：{reason}",
+    "error.stopped": "Meow Cursor 不得不停止运行：{reason}",
     "error.details": "详细信息见 {file}",
     "animal.cat": "猫",
     "animal.fox": "狐狸",
@@ -195,8 +195,8 @@
     "word.boom": "轰！",
     "word.poof": "噗！",
     "word.tada": "当当！",
-    "update.available": "Cat Cursor {version} 已准备好（你的是 {current}）。现在下载并重新启动吗？你的设置会保留。",
-    "update.latest": "Cat Cursor {version} 已经是最新版。",
+    "update.available": "Meow Cursor {version} 已准备好（你的是 {current}）。现在下载并重新启动吗？你的设置会保留。",
+    "update.latest": "Meow Cursor {version} 已经是最新版。",
     "update.failed": "更新失败：{reason}"
   }
 }

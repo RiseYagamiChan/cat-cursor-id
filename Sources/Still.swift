@@ -147,7 +147,10 @@ enum Sticker {
 enum Store {
     static let folder: URL = {
         if let t = ProcessInfo.processInfo.environment["CATCURSOR_DIR"] { return URL(fileURLWithPath: t) }   // tests
-        let u = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Cat Cursor")
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let u = base.appendingPathComponent("Meow Cursor"), old = base.appendingPathComponent("Cat Cursor")
+        // Rebrand: first run as Meow Cursor copies the old Cat Cursor styles across.
+        if !FileManager.default.fileExists(atPath: u.path), FileManager.default.fileExists(atPath: old.path) { try? FileManager.default.copyItem(at: old, to: u) }
         try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); return u
     }()
 }

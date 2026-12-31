@@ -10,12 +10,12 @@ using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
-/// Checks GitHub releases for a newer Cat Cursor, and on a yes downloads the zip,
+/// Checks GitHub releases for a newer Meow Cursor, and on a yes downloads the zip,
 /// swaps the .exe in place (the running one is renamed aside, never deleted under
 /// itself) and restarts. Settings live in AppData, so they survive the swap.
 static class Updater
 {
-    const string Repo = "RiseYagamiChan/cat-cursor-id", Asset = "Cat-Cursor-Windows.zip";
+    const string Repo = "RiseYagamiChan/cat-cursor-id", Asset = "Meow-Cursor-Windows.zip";
     static Model model; static System.Windows.Application app; static System.Threading.Timer timer;
     static int busy; static string asked;      // one check at a time; ask once per version per run
 
@@ -57,7 +57,7 @@ static class Updater
                 app.Dispatcher.BeginInvoke(new Action(() =>
                 {
                     if (MessageBox.Show(Lang.L("update.available", "version", Parse(tag).ToString(3), "current", Current.ToString(3)),
-                            "Cat Cursor", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                            "Meow Cursor", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
                         ThreadPool.QueueUserWorkItem(__ => Apply(tag, url));
                 }));
             }
@@ -67,13 +67,13 @@ static class Updater
     }
 
     static void Say(string text) => app.Dispatcher.BeginInvoke(new Action(() =>
-        MessageBox.Show(text, "Cat Cursor", MessageBoxButtons.OK, MessageBoxIcon.Information)));
+        MessageBox.Show(text, "Meow Cursor", MessageBoxButtons.OK, MessageBoxIcon.Information)));
 
     static HttpWebRequest Get(string url, bool follow = true)
     {
         ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
         var r = (HttpWebRequest)WebRequest.Create(url);
-        r.UserAgent = "CatCursor/" + Current.ToString(3); r.Timeout = 20000; r.AllowAutoRedirect = follow;
+        r.UserAgent = "MeowCursor/" + Current.ToString(3); r.Timeout = 20000; r.AllowAutoRedirect = follow;
         return r;
     }
 
@@ -111,8 +111,8 @@ static class Updater
 
     static void Apply(string tag, string url)
     {
-        string zip = Path.Combine(Path.GetTempPath(), "catcursor-" + Parse(tag).ToString(3) + ".zip");
-        string dir = Path.Combine(Path.GetTempPath(), "catcursor-update-" + Guid.NewGuid().ToString("N"));
+        string zip = Path.Combine(Path.GetTempPath(), "meowcursor-" + Parse(tag).ToString(3) + ".zip");
+        string dir = Path.Combine(Path.GetTempPath(), "meowcursor-update-" + Guid.NewGuid().ToString("N"));
         string aside = null, configAside = null;
         try
         {
@@ -124,16 +124,16 @@ static class Updater
                 foreach (var entry in archive.Entries)
                 {
                     string name = Path.GetFileName(entry.FullName);       // flat names only, nothing escapes the folder
-                    if (name == "Cat Cursor.exe" || name == "Cat Cursor.exe.config") entry.ExtractToFile(Path.Combine(dir, name), true);
+                    if (name == "Meow Cursor.exe" || name == "Meow Cursor.exe.config" || name == "Cat Cursor.exe" || name == "Cat Cursor.exe.config") entry.ExtractToFile(Path.Combine(dir, name), true);
                 }
-            string fresh = Path.Combine(dir, "Cat Cursor.exe");
+            string fresh = Path.Combine(dir, "Meow Cursor.exe"); if (!File.Exists(fresh)) fresh = Path.Combine(dir, "Cat Cursor.exe");
             if (!File.Exists(fresh) || new FileInfo(fresh).Length < 100000) throw new InvalidOperationException(Asset);
 
             aside = Program.Exe + ".old"; try { if (File.Exists(aside)) File.Delete(aside); } catch (IOException) { aside += "-" + DateTime.Now.ToString("HHmmss"); }
             File.Move(Program.Exe, aside);                                // a running .exe can be renamed, not overwritten
             try { File.Copy(fresh, Program.Exe); }
             catch { File.Move(aside, Program.Exe); throw; }
-            string freshConfig = Path.Combine(dir, "Cat Cursor.exe.config"), config = Program.Exe + ".config";
+            string freshConfig = Path.Combine(dir, Path.GetFileName(fresh) + ".config"), config = Program.Exe + ".config";
             if (File.Exists(freshConfig))
             {
                 if (File.Exists(config)) { configAside = config + ".old"; try { if (File.Exists(configAside)) File.Delete(configAside); } catch (IOException) { } File.Move(config, configAside); }

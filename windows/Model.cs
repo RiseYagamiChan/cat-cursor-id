@@ -9,8 +9,25 @@ using Microsoft.Win32;
 static class Store
 {
     /// Tests set CATCURSOR_DIR and get their own settings, so they never touch the real ones.
-    public static readonly string Folder = Environment.GetEnvironmentVariable("CATCURSOR_DIR") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Cat Cursor");
-    static Store() { Directory.CreateDirectory(Folder); }
+    public static readonly string Folder = Environment.GetEnvironmentVariable("CATCURSOR_DIR") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Meow Cursor");
+    static Store()
+    {
+        // Rebrand: first run as Meow Cursor copies the old Cat Cursor settings
+        // across, so the chosen cat, language and sensitivity survive.
+        try
+        {
+            string old = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Cat Cursor");
+            if (Environment.GetEnvironmentVariable("CATCURSOR_DIR") == null && !Directory.Exists(Folder) && Directory.Exists(old))
+            {
+                Directory.CreateDirectory(Folder);
+                foreach (var f in Directory.GetFiles(old)) File.Copy(f, Path.Combine(Folder, Path.GetFileName(f)), false);
+                string langs = Path.Combine(old, "Languages");
+                if (Directory.Exists(langs)) { Directory.CreateDirectory(Path.Combine(Folder, "Languages")); foreach (var f in Directory.GetFiles(langs)) File.Copy(f, Path.Combine(Folder, "Languages", Path.GetFileName(f)), false); }
+            }
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+        Directory.CreateDirectory(Folder);
+    }
     public static void Write(string name, object o)
     {
         string p = Path.Combine(Folder, name), t = p + ".new";
@@ -90,7 +107,7 @@ sealed class Model
     const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run";
     public bool AtLogin
     {
-        get { using (var k = Registry.CurrentUser.OpenSubKey(Run)) return k?.GetValue("Cat Cursor") is string s && s.IndexOf(Program.Exe, StringComparison.OrdinalIgnoreCase) >= 0; }
-        set { using (var k = Registry.CurrentUser.CreateSubKey(Run)) if (value) k.SetValue("Cat Cursor", "\"" + Program.Exe + "\" --background"); else k.DeleteValue("Cat Cursor", false); }
+        get { using (var k = Registry.CurrentUser.OpenSubKey(Run)) return (k?.GetValue("Meow Cursor") as string ?? k?.GetValue("Cat Cursor") as string) is string s && s.IndexOf(Program.Exe, StringComparison.OrdinalIgnoreCase) >= 0; }
+        set { using (var k = Registry.CurrentUser.CreateSubKey(Run)) { if (value) k.SetValue("Meow Cursor", "\"" + Program.Exe + "\" --background"); else k.DeleteValue("Meow Cursor", false); k.DeleteValue("Cat Cursor", false); } }
     }
 }

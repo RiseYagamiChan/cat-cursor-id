@@ -13,8 +13,8 @@
     "menu.sounds": "効果音",
     "menu.customize": "カスタマイズ…",
     "menu.update": "アップデートを確認…",
-    "menu.quit": "Cat Cursorを終了",
-    "menu.hide": "Cat Cursorを隠す",
+    "menu.quit": "Meow Cursorを終了",
+    "menu.hide": "Meow Cursorを隠す",
     "menu.edit": "編集",
     "menu.undo": "取り消す",
     "menu.cut": "カット",
@@ -135,7 +135,7 @@
     "reacts.opening": "アプリの起動中：一緒に待つ",
     "reacts.alone": "放っておく：座って、遊んで、眠る",
     "cursor.shortcut": "どこでも {keys} で猫のオン・オフを切り替えられます。",
-    "error.stopped": "Cat Cursorを停止しました：{reason}",
+    "error.stopped": "Meow Cursorを停止しました：{reason}",
     "error.details": "詳しくは {file} をご覧ください",
     "animal.cat": "猫",
     "animal.fox": "キツネ",
@@ -195,8 +195,8 @@
     "word.boom": "ドーン！",
     "word.poof": "ドロン！",
     "word.tada": "ジャーン！",
-    "update.available": "Cat Cursor {version} が用意できました（現在 {current}）。ダウンロードして今すぐ再起動しますか？設定はそのままです。",
-    "update.latest": "Cat Cursor {version} がすでに最新です。",
+    "update.available": "Meow Cursor {version} が用意できました（現在 {current}）。ダウンロードして今すぐ再起動しますか？設定はそのままです。",
+    "update.latest": "Meow Cursor {version} がすでに最新です。",
     "update.failed": "アップデートできませんでした: {reason}"
   }
 }

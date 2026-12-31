@@ -88,7 +88,7 @@ sealed class Follower
         double pullIn = locked ? Math.Max(0, 1 - 90 / Math.Max(err, 1)) : 1;
         if (pullIn > 0)
         {
-            double s = Math.Max(0.25, Math.Min(3, sensitivity)); double rate = (m.left ? 46.0 : 30.0) * s * Math.Max(1, s);   // above 1 it grows quadratically, so full sensitivity lands on the pointer with no visible lag
+            double sens = Math.Max(0.25, Math.Min(3, sensitivity)); double rate = (m.left ? 46.0 : 30.0) * sens * Math.Max(1, sens);   // above 1 it grows quadratically, so full sensitivity lands on the pointer with no visible lag
             double f = (1 - Math.Exp(-rate * dt)) * pullIn;
             pos.x += ex * f; pos.y += ey * f; speed = err * f / dt;
         }

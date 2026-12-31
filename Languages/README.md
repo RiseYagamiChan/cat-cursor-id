@@ -1,4 +1,4 @@
-# Translate Cat Cursor
+# Translate Meow Cursor
 
 Every language is one file in this folder. The Mac and Windows apps use the same files, and they only hold text.
 
