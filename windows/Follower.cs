@@ -243,7 +243,7 @@ sealed class Follower
             {
                 // Step forward along the heading while turning: a small
                 // walking arc, then the goal pull settles it back.
-                double arc = Min(56, 20 + 6 * Math.Abs(turnVel)) * k * Math.Sin(Math.Min(abs(turnLeft), Math.PI / 2)) * pers.gait;   // small step-around only; original had no forced arc   // arc speed breathes with the turn, not one rigid radius
+                double arc = Math.Min(56, 20 + 6 * Math.Abs(turnVel)) * k * Math.Sin(Math.Min(abs(turnLeft), Math.PI / 2)) * pers.gait;   // small step-around only; original had no forced arc   // arc speed breathes with the turn, not one rigid radius
                 double ax = cos(anim.heading) * arc * dt, ay = sin(anim.heading) * 0.62 * arc * dt;
                 pos.x += ax; pos.y += ay;
                 if (softGoal is P2 sg2) softGoal = new P2(sg2.x + ax, sg2.y + ay);
