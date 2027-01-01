@@ -30,7 +30,8 @@ static class SelfTest
         foreach (var a in new[] { 0.0, Math.PI / 4, Math.PI / 2, 3 * Math.PI / 4, Math.PI, -3 * Math.PI / 4, -Math.PI / 2, -Math.PI / 4 })
         {
             f = Fresh(); f.sensitivity = 0.25; double mx = 500 + 420 * Math.Cos(a), my = 500 + 420 * Math.Sin(a); float worstChase = 0;
-            for (int i = 0; i < 130; i++) { f.step(1 / 60.0, At(mx, my)); if (i >= 60 && f.gap > 60) // walking turn first (~1s), then faces it worstChase = Math.Max(worstChase, M.abs(M.wrapAngle(f.anim.heading - (float)Math.Atan2((my - f.pos.y) / 0.62, mx - f.pos.x)))); }
+            // Walking turn first (~1s), then it faces the pointer.
+            for (int i = 0; i < 130; i++) { f.step(1 / 60.0, At(mx, my)); if (i >= 60 && f.gap > 60) worstChase = Math.Max(worstChase, M.abs(M.wrapAngle(f.anim.heading - (float)Math.Atan2((my - f.pos.y) / 0.62, mx - f.pos.x)))); }
             Check($"faces the still pointer while chasing at {a * 180 / Math.PI:0} degrees", worstChase < 0.2f, worstChase);
         }
         f = Fresh(); float worstBody = 0; Go(20, f, (t, i) =>
