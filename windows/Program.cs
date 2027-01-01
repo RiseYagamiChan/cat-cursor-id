@@ -43,9 +43,13 @@ static class Program
     static int Run(string[] args)
     {
         Mutex one = null; bool first = false;
-        for (int i = 0; i < 100 && !first; i++)        // after an update the old copy may still be closing
+        // After an update the old copy may still be closing (overlay stop, save,
+        // tray dispose). Wait generously: giving up here leaves NO copy running
+        // once the old one exits -- Studio open, tray gone, no animal.
+        for (int i = 0; i < 600 && !first; i++)
         {
-            one = new Mutex(true, Id, out first);
+            try { one = new Mutex(true, Id, out first); }
+            catch (AbandonedMutexException e) { one = e.Mutex; first = true; }   // old copy died holding it: we own it now
             if (!first) { one.Dispose(); one = null; if (!args.Contains("--after-update")) break; Thread.Sleep(100); }
         }
         using (one) using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, Id + ".Show"))
@@ -105,6 +109,7 @@ sealed class Tray : NativeWindow, IDisposable
     /// The icon follows the chosen style.
     void Draw()
     {
+        icon.Visible = true;   // Explorer restarts / update restarts can drop the tray icon
         var s = model.Current; if (drawn == s.Key) return; drawn = s.Key;
         using (var b = Still.Head(s, Math.Max(16, SystemInformation.SmallIconSize.Width))) { var h = b.GetHicon(); icon.Icon = Icon.FromHandle(h); if (handle != IntPtr.Zero) Native.DestroyIcon(handle); handle = h; }
     }

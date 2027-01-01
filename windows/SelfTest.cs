@@ -165,6 +165,7 @@ static class SelfTest
         Check("resize hover pulls the edge, body outside it", f.anim.act == Act.drag && M.abs(M.wrapAngle(f.anim.heading - M.PI)) < 0.35f && f.pos.x > 500, f.anim.act + " heading " + f.anim.heading + " x " + f.pos.x);
         Go(0.6, f, (t, i) => At(500, 500)); Check("pull pose ends when hover ends", f.anim.act == Act.idle, f.anim.act);
         Check("ready pose ends when hover ends", f.anim.act == Act.idle, f.anim.act);
+        Check("typing hide expires without mouse movement", !Overlay.TypingExpired(10, 8) && Overlay.TypingExpired(10, 7));
         Check("ordinary programs are not shell", !ShellUi.IsShellProcess("chrome.exe") && !ShellUi.IsShellProcess("explorer.exe") && !ShellUi.IsShellClass("CabinetWClass") && !ShellUi.IsShellProcess(null) && !ShellUi.IsShellClass(""));
         File.WriteAllText(path, log.ToString()); return ok;
     }

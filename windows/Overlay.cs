@@ -66,7 +66,11 @@ sealed class Overlay
     /// indicator instead. Shell (Start/Search) still wins: normal arrow there.
     public static string PointerWant(bool hideArrow, bool showDot, bool full, bool typing, bool away, bool scripted, bool shell, double scale) =>
         scripted || away || shell ? "own" : hideArrow ? "none" + (full ? "full" : "") + scale : showDot ? (typing ? "none" : "dot") + (full ? "full" : "") + scale : "own";
-    readonly Model model; Thread thread; volatile bool stop;
+    readonly Model model; Thread thread; volatile bool stop; int generation;
+    /// Typing hides the animal, but only while keys keep coming: after this
+    /// long with no input it returns even if the mouse never moves. (Before,
+    /// typing then leaving the mouse still hid it indefinitely.)
+    public static bool TypingExpired(double now, double lastTyped) => now - lastTyped > 2.5;
     readonly ConcurrentQueue<Action> todo = new ConcurrentQueue<Action>();
     public Follower follower; public Yarn yarn;
     public volatile bool HasYarn;
@@ -77,11 +81,24 @@ sealed class Overlay
     public Overlay(Model m) { model = m; }
     public void Start()
     {
-        if (thread != null) return;
-        stop = false; thread = new Thread(() => { try { Loop(); } catch (Exception e) { failed = e; SystemPointer.Restore(true); Program.Oops(e); } }) { IsBackground = true, Name = "cat" };
+        if (thread != null && thread.IsAlive) return;
+        stop = false; int gen = ++generation;
+        thread = new Thread(() =>
+        {
+            try { Loop(); }
+            catch (Exception e)
+            {
+                failed = e; SystemPointer.Restore(true); Program.Oops(e);
+                // A dead overlay thread used to leave the app running with no
+                // animal until toggled off/on. Restart it (unless stopped or
+                // superseded) so a transient failure heals itself.
+                Thread.Sleep(1000);
+                if (!stop && gen == generation) { thread = null; Start(); }
+            }
+        }) { IsBackground = true, Name = "cat" };
         thread.SetApartmentState(ApartmentState.STA); thread.Start();
     }
-    public void Stop() { if (thread == null) return; stop = true; if (Thread.CurrentThread != thread) thread.Join(3000); thread = null; HasYarn = false; SystemPointer.Restore(); }
+    public void Stop() { generation++; if (thread == null) { SystemPointer.Restore(); return; } stop = true; if (Thread.CurrentThread != thread) thread.Join(3000); thread = null; HasYarn = false; SystemPointer.Restore(); }
     public void ToggleYarn() => todo.Enqueue(() => { if (yarn.Present) yarn.Remove(); else yarn.Toss(); });
 
     static bool Down(int key) => (Native.GetAsyncKeyState(key) & 0x8000) != 0;
@@ -94,7 +111,7 @@ sealed class Overlay
             yarn = new Yarn(); follower = new Follower();
             Native.GetCursorPos(out var at); double S = Native.Scale(at), before = 0, slow = 1, raise = 0, fade = 1, scripted = 0;
             follower.jump(new P2(at.x / S + 60, -at.y / S + 30)); win.Canvas(8, 8).Clear(); win.Present(at.x, at.y, 0); win.Show(true);
-            float? volume = SystemVolume.Read(), said = null; bool busy = false, ready = false, pull = false, menu = false; double pullAngle = 0; bool typing = false, away = false, shell = false, swapped = false, deaf = false; uint lastInput = 0; string pointer = "";
+            float? volume = SystemVolume.Read(), said = null; bool busy = false, ready = false, pull = false, menu = false; double pullAngle = 0; bool typing = false, away = false, shell = false, swapped = false, deaf = false; uint lastInput = 0; string pointer = ""; double lastTyped = -99;
             var clock = System.Diagnostics.Stopwatch.StartNew();
             while (!stop)
             {
@@ -127,7 +144,9 @@ sealed class Overlay
                     m = new MouseSample { p = new P2(at.x / S, -at.y / S), left = Down(swapped ? 2 : 1), right = Down(swapped ? 1 : 2), other = Down(4), leftClicks = swapped ? ears.right : ears.left, rightClicks = swapped ? ears.left : ears.right, otherClicks = ears.other, scroll = ears.scroll, volume = said, busy = busy, small = menu, typed = typed, ready = ready && !typing, pull = pull && !typing, pullAngle = pullAngle };
                     said = null;
                 }
+                if (typed) lastTyped = now;
                 if (typed && !deaf && model.set.hideTyping && follower.idle > 0.3) typing = true;
+                if (typing && TypingExpired(now, lastTyped)) typing = false;   // stopped typing: come back even if the mouse is still
                 ears.left = ears.right = ears.other = ears.events = 0; ears.scroll = 0;
 
                 double k = model.set.size / 100; follower.size = k; follower.sensitivity = model.set.sensitivity; follower.dotMode = model.set.showDot && !model.set.hidePointer; follower.dotDistance = model.set.dotDistance; follower.allowSleep = model.set.naps; follower.toy = Toys.Read(model.set.toy); follower.animal = model.Current.animal;
