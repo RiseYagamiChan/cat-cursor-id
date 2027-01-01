@@ -75,12 +75,14 @@ sealed class Animator
     public float phase;             // walk cycle
     public float gait = 1.3f;       // cycles per second, set by the follower
     public bool held;               // button still down: keep the paw on the ground
+    public bool dizzyWake;          // getting up from a dizzy fall: sit, sway, straighten, stand, then walk
     public float rollAngle, rollSpeed = 5, loudness = 0.7f;
     float blinkAt = 2, twitchAt = 3;
     public Plaything toys = Plaything.yarn, toy = Plaything.yarn;     // what it may play with, and the toy in use
     public float toyTime, toyShow;      // it pops in, and shrinks away when play stops
 
-    public bool finished => act.Duration() is float d && t >= d;
+    public float? dur => act == Act.wake && dizzyWake ? 1.7f : act.Duration();
+    public bool finished => dur is float d && t >= d;
 
     public void play(Act a, bool restart = false)
     {
@@ -92,6 +94,7 @@ sealed class Animator
         else if (a == Act.meow || a == Act.purr) motion.squash += 1.8f;
         else if (a == Act.bothPaws) motion.squash += 2.4f;
         else if (a == Act.stretch || a == Act.wake) motion.squash += 1;
+        if (a != Act.wake) dizzyWake = false;
         act = a; t = 0;
         if (a == Act.roll) rollAngle = 0;
         if (a == Act.play) toy = toys.Pick();
@@ -103,7 +106,7 @@ sealed class Animator
         time += dt;
         // While the button is held, freeze the tap at the moment of contact.
         if (held && (act == Act.leftPaw || act == Act.rightPaw || act == Act.bothPaws) && t > 0.16f) t = 0.16f; else t += dt;
-        if (act.Duration() is float d && t > d) t = d;
+        if (dur is float d && t > d) t = d;
         if (act == Act.play) toyTime = t;
         toyShow += ((act == Act.play ? 1 : 0) - toyShow) * (1 - (float)Math.Exp(-(act == Act.play ? 9 : 16) * dt));
         phase = frac(phase + gait * dt);
@@ -138,7 +141,7 @@ sealed class Animator
                 case Act.purr: case Act.meow: return EyeMode.happy;
                 case Act.fall: return EyeMode.dizzy;
                 case Act.play: return toy.Happy(t) ? EyeMode.happy : EyeMode.open;
-                case Act.wake: return t < 0.55f ? EyeMode.closed : EyeMode.open;
+                case Act.wake: return dizzyWake ? (t < 0.8f ? EyeMode.dizzy : t < 1.25f ? EyeMode.closed : EyeMode.open) : t < 0.55f ? EyeMode.closed : EyeMode.open;
                 case Act.stretch: return t > 0.35f && t < 0.95f ? EyeMode.closed : EyeMode.open;
                 default: return EyeMode.open;
             }
@@ -172,7 +175,19 @@ sealed class Animator
         break; case Act.sleep:
             if (t < 0.45f) { sit(ref p); } else { loaf(ref p); }
         break; case Act.wake:
-            if (t < 0.12f) { loaf(ref p); } else if (t < 0.65f) { bow(ref p); }
+            if (dizzyWake)
+            {
+                // Like the reference: still lying, then sits up swaying
+                // dizzy, straightens gradually, stands, only then walks.
+                if (t < 0.3f) { loaf(ref p); p.head.z += 10 * smooth(t / 0.3f); }
+                else if (t < 1.2f)
+                {
+                    sit(ref p); float dcy = 1 - (t - 0.3f) / 0.9f, sw = sin(t * 7) * dcy;
+                    p.headRoll = sw * 0.3f; p.headYaw = sw * 0.22f; p.head.y = sw * 3; p.chest.y = sw * 1.6f; p.head.z -= 2 * dcy; p.earBack = 0.35f * dcy;
+                }
+                else if (t < 1.5f) { bow(ref p); }
+            }
+            else if (t < 0.12f) { loaf(ref p); } else if (t < 0.65f) { bow(ref p); }
         break; case Act.stretch: if (t < 1.1f) { bow(ref p); p.tailUp += sin(time * 6) * 0.1f; }
         break; case Act.drag:
             walk(ref p);

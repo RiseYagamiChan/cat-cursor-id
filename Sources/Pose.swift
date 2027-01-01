@@ -88,6 +88,7 @@ final class Animator {
     var phase: Float = 0             // walk cycle
     var gait: Float = 1.3            // cycles per second, set by the follower
     var held = false                 // button still down: keep the paw on the ground
+    var dizzyWake = false            // getting up from a dizzy fall: sit, sway, straighten, stand, then walk
     var rollAngle: Float = 0
     var rollSpeed: Float = 5
     var loudness: Float = 0.7
@@ -96,7 +97,8 @@ final class Animator {
     var toys = Plaything.yarn        // what it may play with
     private(set) var toy = Plaything.yarn, toyTime: Float = 0, toyShow: Float = 0      // the toy in use; it pops in, and shrinks away when play stops
 
-    var finished: Bool { act.duration.map { t >= $0 } ?? false }
+    var dur: Float? { act == .wake && dizzyWake ? 1.7 : act.duration }
+    var finished: Bool { dur.map { t >= $0 } ?? false }
 
     func play(_ a: Act, restart: Bool = false) {
         guard a != act || restart else { return }
@@ -110,6 +112,7 @@ final class Animator {
         case (_, .stretch), (_, .wake): motion.squash += 1
         default: break
         }
+        if a != .wake { dizzyWake = false }
         act = a; t = 0
         if a == .play { toy = toys.pick }
         if a == .roll { rollAngle = 0 }
@@ -120,7 +123,7 @@ final class Animator {
     func step(_ dt: Float) {
         time += dt
         wind += ((act == .run ? 1 : act == .walk || act == .drag ? 0.45 : act == .fall ? 0.7 : 0) - wind) * (1 - exp(-7 * dt))
-        let d = act.duration
+        let d = dur
         // While the button is held, freeze the tap at the moment of contact.
         if held, act == .leftPaw || act == .rightPaw || act == .bothPaws, t > 0.16 { t = 0.16 } else { t += dt }
         if let d, t > d { t = d }
@@ -155,7 +158,7 @@ final class Animator {
         case .purr, .meow: return .happy
         case .play: return toy.happy(t) ? .happy : .open
         case .fall: return .dizzy
-        case .wake: return t < 0.55 ? .closed : .open
+        case .wake: return dizzyWake ? (t < 0.8 ? .dizzy : t < 1.25 ? .closed : .open) : t < 0.55 ? .closed : .open
         case .stretch: return t > 0.35 && t < 0.95 ? .closed : .open
         default: return .open
         }
@@ -194,7 +197,13 @@ final class Animator {
         case .sleep:
             if t < 0.45 { sit(&p) } else { loaf(&p) }
         case .wake:
-            if t < 0.12 { loaf(&p) } else if t < 0.65 { bow(&p) }
+            if dizzyWake {
+                if t < 0.3 { loaf(&p); p.head.z += 10 * smooth(t / 0.3) }
+                else if t < 1.2 {
+                    sit(&p); let dcy = 1 - (t - 0.3) / 0.9, sw = sin(t * 7) * dcy
+                    p.headRoll = sw * 0.3; p.headYaw = sw * 0.22; p.head.y = sw * 3; p.chest.y = sw * 1.6; p.head.z -= 2 * dcy; p.earBack = 0.35 * dcy
+                } else if t < 1.5 { bow(&p) }
+            } else if t < 0.12 { loaf(&p) } else if t < 0.65 { bow(&p) }
         case .stretch: if t < 1.1 { bow(&p); p.tailUp += sin(time * 6) * 0.1 }
         case .drag:
             walk(&p)

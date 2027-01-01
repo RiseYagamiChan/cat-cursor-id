@@ -83,9 +83,10 @@ enum SelfTest {
                 if f.anim.act == .fall { busy += 1 }
             }
             check("stays put while dizzy, however far the pointer goes", busy == 100 && f.pos == fell, "\(busy) dizzy frames")
-            var seq: [Act] = [], worst: Float = 0, chasing = -1
+            var seq: [Act] = [], worst: Float = 0, chasing = -1, wakeFrames = 0, sitFrames = 0, headSway: Float = 0
             for i in 0..<(60 * 4) {
                 f.step(1 / 60.0, at(900, 900)); if seq.last != f.anim.act { seq.append(f.anim.act) }
+                if f.anim.act == .wake { wakeFrames += 1; headSway = max(headSway, abs(f.anim.pose.headRoll)); if f.anim.pose.hip.z < 24, f.anim.pose.chest.z > 30 { sitFrames += 1 } }
                 if f.anim.act == .walk || f.anim.act == .run {
                     if chasing < 0 { chasing = i }
                     if i - chasing > 12, f.gap > 100 { worst = max(worst, abs(wrapAngle(f.anim.heading - atan2(Float(900 - Double(f.pos.y)) / 0.62, Float(900 - Double(f.pos.x)))))) }
@@ -94,6 +95,7 @@ enum SelfTest {
             let wakeAt = seq.firstIndex(of: .wake), chaseAt = seq.firstIndex { $0 == .walk || $0 == .run }
             check("gets up first, then chases the pointer again", wakeAt != nil && chaseAt != nil && wakeAt! < chaseAt! && f.gap < 45, "\(seq) gap \(Int(f.gap))")
             check("faces the pointer while running back after a dizzy spell", worst < 0.2, "\(worst)")
+            check("dizzy wake sits swaying before standing", wakeFrames >= 72 && sitFrames >= 20 && headSway > 0.12, "\(wakeFrames) wake, \(sitFrames) sit, sway \(headSway)")
         }
         f = fresh(); s = run(60, f) { _, _ in at(500, 500) }; check("sits, then sleeps", s.contains(.sit) && f.anim.act == .sleep)
         check("wakes", run(0.3, f) { _, _ in at(530, 500) }.contains(.wake))

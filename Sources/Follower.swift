@@ -115,7 +115,7 @@ final class Follower {
         }
         wasDragging = dragging
         let sens = min(3, max(0.25, sensitivity))
-        mouseSpeed += (Double(moved) / max(dt, 0.001) - mouseSpeed) * (1 - exp(-6 * dt))
+        mouseSpeed += (Double(moved) / max(dt, 0.001) - mouseSpeed) * (1 - exp(-11 * dt))
         // Dot distance, the original repo's way: a trail point dragged behind
         // the pointer; on a reversal it stays, the pointer passes the cat,
         // then drags it the other way -- no goal swinging round the pointer.
@@ -124,8 +124,8 @@ final class Follower {
             let closeness = animal == .dog ? 0.92 : animal == .bear ? 1.08 : 1
             let distFrac = min(140, max(0, dotDistance)) / 140
             let effDist = min(140, max(0, dotDistance)) * (1 + 0.9 * distFrac * distFrac)
-            let wantLeash = effDist * Double(k) * (0.80 + 0.58 * tanh(mouseSpeed / 450)) * breathe * closeness + 32 * Double(k)   // + paw reach: feet on trail point
-            leashLen += (wantLeash - leashLen) * (1 - exp(-2.6 * dt))
+            let wantLeash = effDist * Double(k) * (0.86 + 0.34 * tanh(mouseSpeed / 450)) * breathe * closeness + 32 * Double(k)   // + paw reach: feet on trail point
+            leashLen += (wantLeash - leashLen) * (1 - exp(-5 * dt))
             var sg = softGoal ?? pos
             let tx = m.p.x - sg.x, ty = m.p.y - sg.y, td = hypot(tx, ty)
             if td > CGFloat(leashLen), td > 0.001 { sg = CGPoint(x: m.p.x - tx / td * CGFloat(leashLen), y: m.p.y - ty / td * CGFloat(leashLen)) }
@@ -177,7 +177,7 @@ final class Follower {
                 if err <= 24 * k { catchUp = false }
                 else {
                     catchUpT += dt
-                    let ramp = min(1, catchUpT / 0.35), ease = ramp * ramp * (3 - 2 * ramp)
+                    let ramp = min(1, catchUpT / 0.6), ease = ramp * ramp * (3 - 2 * ramp)
                     let boost = min(2, 1 + max(0, catchUpT - 1.5) * 0.5)   // pointer keeps fleeing: cap rises slowly, still no leap
                     let maxStep = 500 * (0.7 + 0.3 * pers.rate) * Double(k) * (0.6 + 0.4 * sens) * ease * boost * dt
                     f = min(f, CGFloat(maxStep) / max(err, 1))
@@ -188,10 +188,10 @@ final class Follower {
                 // Goal behind it: creep, do not slide backwards.
                 let ha = atan2(Double(sin(anim.heading)) * 0.62, Double(cos(anim.heading)))
                 let da = Double(wrapAngle(Float(atan2(dvy, dvx) - ha))), dv0 = hypot(dvx, dvy)
-                if dv0 > 0.001 { let al = max(0, cos(da)), sc = min(1, (54 + 1200 * al * al) * Double(k) / dv0); dvx *= sc; dvy *= sc }
-                let dv = hypot(dvx, dvy), cap = (650 + 380 * sens) * Double(k) * (0.7 + 0.3 * pers.rate)
+                if dv0 > 0.001 { let al = max(0, cos(da)), sc = min(1, (120 + 1500 * al * al) * Double(k) / dv0); dvx *= sc; dvy *= sc }
+                let dv = hypot(dvx, dvy), cap = (840 + 460 * sens) * Double(k) * (0.7 + 0.3 * pers.rate)
                 if dv > cap, dv > 0.001 { dvx *= cap / dv; dvy *= cap / dv }
-                let vb = 1 - exp(-16 * dt); velX += (dvx - velX) * vb; velY += (dvy - velY) * vb
+                let vb = 1 - exp(-28 * dt); velX += (dvx - velX) * vb; velY += (dvy - velY) * vb
                 let vs = hypot(velX, velY)
                 if vs > 60 * Double(k) {
                     let va = atan2(velY, velX), ha2 = atan2(Double(sin(anim.heading)) * 0.62, Double(cos(anim.heading)))
@@ -225,7 +225,7 @@ final class Follower {
             else if petting, act == .purr { petUntil = clock + 2 }   // still being stroked: enjoy it longer, no restart, no repeated sound
             else { petting = true; petUntil = clock + 2; catchUp = false; anim.play(s, restart: true); cue = s }
         }
-        else if recovering, act == .fall, anim.finished { anim.play(.wake, restart: true) }   // dizzy spell over: get up first
+        else if recovering, act == .fall, anim.finished { anim.dizzyWake = true; anim.play(.wake, restart: true) }   // sit swaying, straighten, stand, then walk
         else if recovering, act == .fall || act == .wake { }   // still dizzy / getting up: clicks and scroll wait
         else if petting, act == .purr, m.leftClicks + m.rightClicks + m.otherClicks == 0 { }   // still being stroked: stay enjoying it
         else if m.leftClicks > 0 { anim.play(.leftPaw, restart: true); cue = .leftPaw }

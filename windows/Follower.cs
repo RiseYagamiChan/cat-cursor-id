@@ -109,7 +109,7 @@ sealed class Follower
         { softGoal = pos; leashLen = Math.Max(leashLen, hypot(m.p.x - pos.x, m.p.y - pos.y)); }
         wasDragging = dragging;
         double sens = Math.Max(0.25, Math.Min(3, sensitivity));
-        mouseSpeed += (moved / Math.Max(dt, 0.001) - mouseSpeed) * (1 - Math.Exp(-6 * dt));
+        mouseSpeed += (moved / Math.Max(dt, 0.001) - mouseSpeed) * (1 - Math.Exp(-11 * dt));
         // Dot distance, the original repo's way: a trail point dragged behind
         // the pointer. It only moves when the pointer pulls it past the chosen
         // distance, so on a reversal it stays put, the pointer passes the cat,
@@ -120,8 +120,8 @@ sealed class Follower
             double closeness = animal == Animal.dog ? 0.92 : animal == Animal.bear ? 1.08 : 1;
             double distFrac = Math.Max(0, Math.Min(140, dotDistance)) / 140;
             double effDist = Math.Max(0, Math.Min(140, dotDistance)) * (1 + 0.9 * distFrac * distFrac);   // slider top end really is far: 140 -> ~266 rig units, default 72 barely changes
-            double wantLeash = effDist * k * (0.80 + 0.58 * Math.Tanh(mouseSpeed / 450)) * breathe * closeness + 32 * k;   // + paw reach: feet rest on the trail point, no heading offset to orbit
-            leashLen += (wantLeash - leashLen) * (1 - Math.Exp(-2.6 * dt));   // stretches at speed, settles back slowly
+            double wantLeash = effDist * k * (0.86 + 0.34 * Math.Tanh(mouseSpeed / 450)) * breathe * closeness + 32 * k;   // + paw reach: feet rest on the trail point, no heading offset to orbit
+            leashLen += (wantLeash - leashLen) * (1 - Math.Exp(-5 * dt));   // stretches at speed, settles back slowly
             var sg = softGoal ?? pos;
             double tx = m.p.x - sg.x, ty = m.p.y - sg.y, td = hypot(tx, ty);
             if (td > leashLen && td > 0.001) sg = new P2(m.p.x - tx / td * leashLen, m.p.y - ty / td * leashLen);
@@ -184,7 +184,7 @@ sealed class Follower
                 else
                 {
                     catchUpT += dt;
-                    double ramp = Math.Min(1, catchUpT / 0.35), ease = ramp * ramp * (3 - 2 * ramp);
+                    double ramp = Math.Min(1, catchUpT / 0.6), ease = ramp * ramp * (3 - 2 * ramp);   // stands, walks, then runs: no instant dash
                     double boost = Math.Min(2, 1 + Math.Max(0, catchUpT - 1.5) * 0.5);   // pointer keeps fleeing: cap rises slowly, still no leap
                     double maxStep = 500 * (0.7 + 0.3 * pers.rate) * k * (0.6 + 0.4 * sens) * ease * boost * dt;
                     f = Math.Min(f, maxStep / Math.Max(err, 1));
@@ -199,11 +199,11 @@ sealed class Follower
                 // arcs forward while the heading walks around to the goal.
                 { double ha = Math.Atan2(sin(anim.heading) * 0.62, cos(anim.heading));
                   double da = wrapAngle((float)(Math.Atan2(dvy, dvx) - ha)), dv0 = hypot(dvx, dvy);
-                  if (dv0 > 0.001) { double al = Math.Max(0, Math.Cos(da)), sc = Math.Min(1, (54 + 1200 * al * al) * k / dv0); dvx *= sc; dvy *= sc; } }
+                  if (dv0 > 0.001) { double al = Math.Max(0, Math.Cos(da)), sc = Math.Min(1, (120 + 1500 * al * al) * k / dv0); dvx *= sc; dvy *= sc; } }
                 double dv = hypot(dvx, dvy);
-                double cap = (650 + 380 * sens) * k * (0.7 + 0.3 * pers.rate);
+                double cap = (840 + 460 * sens) * k * (0.7 + 0.3 * pers.rate);
                 if (dv > cap && dv > 0.001) { dvx *= cap / dv; dvy *= cap / dv; }
-                double vb = 1 - Math.Exp(-16 * dt);
+                double vb = 1 - Math.Exp(-28 * dt);   // snappier chase, velocity still continuous
                 velX += (dvx - velX) * vb; velY += (dvy - velY) * vb;
                 double vs = hypot(velX, velY);
                 if (vs > 60 * k)
@@ -243,7 +243,7 @@ sealed class Follower
             else if (petting && act == Act.purr) petUntil = clock + 2;   // still being stroked: enjoy it longer, no restart, no repeated sound
             else { petting = true; petUntil = clock + 2; catchUp = false; Hit(s); }
         }
-        else if (recovering && act == Act.fall && anim.finished) anim.play(Act.wake, true);   // dizzy spell over: get up first
+        else if (recovering && act == Act.fall && anim.finished) { anim.dizzyWake = true; anim.play(Act.wake, true); }   // dizzy spell over: sit swaying, straighten, stand, then walk
         else if (recovering && (act == Act.fall || act == Act.wake)) { }   // still dizzy / getting up: clicks and scroll wait
         else if (petting && act == Act.purr && m.leftClicks + m.rightClicks + m.otherClicks == 0) { }   // still being stroked: stay enjoying it
         else if (m.leftClicks > 0) Hit(Act.leftPaw);
