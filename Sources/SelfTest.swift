@@ -24,6 +24,16 @@ enum SelfTest {
             f = fresh(); _ = run(1, f) { t, _ in at(500 + CGFloat(cos(a)) * v * t, 500 + CGFloat(sin(a)) * v * t) }
             check("faces \(n) when going \(n) at \(Int(v))", abs(wrapAngle(f.anim.heading - a)) < 0.3, "\(f.anim.heading)")
         } }
+        // Chasing a still, far pointer: face the pointer, not the idle diagonal.
+        for a in [0.0, .pi / 4, .pi / 2, 3 * .pi / 4, .pi, -3 * .pi / 4, -.pi / 2, -.pi / 4] {
+            f = fresh(); f.sensitivity = 0.25
+            let mx = 500 + 420 * cos(a), my = 500 + 420 * sin(a); var worst: Float = 0
+            for i in 0..<60 {
+                f.step(1 / 60, at(CGFloat(mx), CGFloat(my)))
+                if i >= 10, f.gap > 60 { worst = max(worst, abs(wrapAngle(f.anim.heading - atan2(Float(my - Double(f.pos.y)) / 0.62, Float(mx - Double(f.pos.x)))))) }
+            }
+            check("faces the still pointer while chasing at \(Int(a * 180 / .pi)) degrees", worst < 0.2, "\(worst)")
+        }
         f = fresh(); var worst: Float = 0; _ = run(20, f) { t, i in   // frantic use: the springs must never fly apart
             var m = at(500 + 380 * CGFloat(sin(t * 3.1) * cos(t * 1.7)), 500 + 300 * CGFloat(sin(t * 2.3))); m.leftClicks = i % 47 == 0 ? 1 : 0; m.scroll = i % 200 < 30 ? 6 : 0
             let p = f.anim.pose; worst = max(worst, simd_length(p.head), simd_length(p.hip), simd_length(p.chest), simd_length(p.fl)); if worst.isNaN { worst = 999 }; return m }
@@ -64,10 +74,17 @@ enum SelfTest {
                 if f.anim.act == .fall { busy += 1 }
             }
             check("stays put while dizzy, however far the pointer goes", busy == 100 && f.pos == fell, "\(busy) dizzy frames")
-            var seq: [Act] = []
-            for _ in 0..<(60 * 4) { f.step(1 / 60.0, at(900, 900)); if seq.last != f.anim.act { seq.append(f.anim.act) } }
+            var seq: [Act] = [], worst: Float = 0, chasing = -1
+            for i in 0..<(60 * 4) {
+                f.step(1 / 60.0, at(900, 900)); if seq.last != f.anim.act { seq.append(f.anim.act) }
+                if f.anim.act == .walk || f.anim.act == .run {
+                    if chasing < 0 { chasing = i }
+                    if i - chasing > 12, f.gap > 100 { worst = max(worst, abs(wrapAngle(f.anim.heading - atan2(Float(900 - Double(f.pos.y)) / 0.62, Float(900 - Double(f.pos.x)))))) }
+                }
+            }
             let wakeAt = seq.firstIndex(of: .wake), chaseAt = seq.firstIndex { $0 == .walk || $0 == .run }
             check("gets up first, then chases the pointer again", wakeAt != nil && chaseAt != nil && wakeAt! < chaseAt! && f.gap < 45, "\(seq) gap \(Int(f.gap))")
+            check("faces the pointer while running back after a dizzy spell", worst < 0.2, "\(worst)")
         }
         f = fresh(); s = run(60, f) { _, _ in at(500, 500) }; check("sits, then sleeps", s.contains(.sit) && f.anim.act == .sleep)
         check("wakes", run(0.3, f) { _, _ in at(530, 500) }.contains(.wake))

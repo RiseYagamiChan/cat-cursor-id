@@ -87,6 +87,9 @@ sealed class Follower
             trail = new P2(m.p.x - px / leash * reachLeash, m.p.y - py / leash * reachLeash);
             wanted = (float)Math.Atan2(py / 0.62, px);
         }
+        // Chasing from far (running back after a dizzy spell, pointer still):
+        // face the pointer itself, not its last movement or the idle diagonal.
+        if (catchUp || dist > 48 * k) wanted = (float)Math.Atan2(to.y / 0.62, to.x);
         // Settle facing the viewer, so the body never hides what the pointer is on for long.
         else if (idle > 0.35 && !m.left && act != Act.fall && act != Act.purr) wanted = cos(wanted) <= 0 ? -2.35f : -0.8f;
         bool locked = (act == Act.fall || act == Act.purr) && !anim.finished;

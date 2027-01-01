@@ -26,6 +26,13 @@ static class SelfTest
         foreach (var (n, x, y) in new[] { ("right", 900.0, 500.0), ("left", 100, 500), ("up", 500, 900), ("down", 500, 100) }) { f = Fresh(); var r = Go(0.6, f, (t, i) => At(x, y)); Check("runs " + n, r.Contains(Act.run)); Check("catches up " + n, M.hypot(f.pos.x - x, f.pos.y - y) < 45, f.gap); }
         foreach (var (n, a) in new[] { ("right", 0f), ("left", M.PI), ("up", M.PI / 2), ("down", -M.PI / 2) }) foreach (var v in new[] { 60.0, 150, 400 })
             { f = Fresh(); Go(1, f, (t, i) => At(500 + Math.Cos(a) * v * t, 500 + Math.Sin(a) * v * t)); Check($"faces {n} when going {n} at {v}", M.abs(M.wrapAngle(f.anim.heading - a)) < 0.3f, f.anim.heading); }
+        // Chasing a still, far pointer: face the pointer, not the idle diagonal.
+        foreach (var a in new[] { 0.0, Math.PI / 4, Math.PI / 2, 3 * Math.PI / 4, Math.PI, -3 * Math.PI / 4, -Math.PI / 2, -Math.PI / 4 })
+        {
+            f = Fresh(); f.sensitivity = 0.25; double mx = 500 + 420 * Math.Cos(a), my = 500 + 420 * Math.Sin(a); float worst = 0;
+            for (int i = 0; i < 60; i++) { f.step(1 / 60.0, At(mx, my)); if (i >= 10 && f.gap > 60) worst = Math.Max(worst, M.abs(M.wrapAngle(f.anim.heading - (float)Math.Atan2((my - f.pos.y) / 0.62, mx - f.pos.x)))); }
+            Check($"faces the still pointer while chasing at {a * 180 / Math.PI:0} degrees", worst < 0.2f, worst);
+        }
         f = Fresh(); float worst = 0; Go(20, f, (t, i) =>
         {
             var m = At(500 + 380 * Math.Sin(t * 3.1) * Math.Cos(t * 1.7), 500 + 300 * Math.Sin(t * 2.3)); m.leftClicks = i % 47 == 0 ? 1 : 0; m.scroll = i % 200 < 30 ? 6 : 0;
@@ -48,8 +55,11 @@ static class SelfTest
         f = Fresh(); for (int i = 0; i < 200 && f.anim.act != Act.fall; i++) f.step(1 / 60.0, At(500 + 150 * Math.Sin(i / 60.0 * 2 * Math.PI * 4), 500));
         { var fell = f.pos; int busy = 0; for (int i = 0; i < 100; i++) { double q = i / 60.0 * 2.2; f.step(1 / 60.0, At(500 + 400 * Math.Sin(q), 900 - 400 * Math.Cos(q))); if (f.anim.act == Act.fall) busy++; }
           Check("stays put while dizzy, however far the pointer goes", busy == 100 && f.pos.x == fell.x && f.pos.y == fell.y, $"{busy} dizzy frames, moved {M.hypot(f.pos.x - fell.x, f.pos.y - fell.y):0.0}");
-          var seq = new List<Act>(); for (int i = 0; i < 60 * 4; i++) { f.step(1 / 60.0, At(900, 900)); if (seq.Count == 0 || seq[seq.Count - 1] != f.anim.act) seq.Add(f.anim.act); }
-          Check("gets up first, then chases the pointer again", seq.Contains(Act.wake) && seq.IndexOf(Act.wake) < seq.FindIndex(a => a == Act.walk || a == Act.run) && f.gap < 45, string.Join(">", seq) + $" gap {f.gap:0}"); }
+          var seq = new List<Act>(); float worst = 0; int chasing = -1;
+          for (int i = 0; i < 60 * 4; i++) { f.step(1 / 60.0, At(900, 900)); if (seq.Count == 0 || seq[seq.Count - 1] != f.anim.act) seq.Add(f.anim.act);
+            if (f.anim.act == Act.walk || f.anim.act == Act.run) { if (chasing < 0) chasing = i; if (i - chasing > 12 && f.gap > 100) worst = Math.Max(worst, M.abs(M.wrapAngle(f.anim.heading - (float)Math.Atan2((900 - f.pos.y) / 0.62, 900 - f.pos.x)))); } }
+          Check("gets up first, then chases the pointer again", seq.Contains(Act.wake) && seq.IndexOf(Act.wake) < seq.FindIndex(a => a == Act.walk || a == Act.run) && f.gap < 45, string.Join(">", seq) + $" gap {f.gap:0}");
+          Check("faces the pointer while running back after a dizzy spell", worst < 0.2f, worst); }
         f = Fresh(); s = Go(60, f, (t, i) => At(500, 500)); Check("sits, then sleeps", s.Contains(Act.sit) && f.anim.act == Act.sleep); Check("wakes", Go(0.3, f, (t, i) => At(530, 500)).Contains(Act.wake));
         f = Fresh(); f.allowSleep = false; Check("no nap when off", !Go(60, f, (t, i) => At(500, 500)).Contains(Act.sleep));
         var dog = Personality.For(Animal.dog); var bear = Personality.For(Animal.bear); var fox = Personality.For(Animal.fox); var cat = Personality.For(Animal.cat);

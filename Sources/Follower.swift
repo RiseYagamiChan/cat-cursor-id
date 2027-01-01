@@ -91,6 +91,9 @@ final class Follower {
             trail = CGPoint(x: m.p.x - pull.x / leash * reachLeash, y: m.p.y - pull.y / leash * reachLeash)
             wanted = atan2(Float(pull.y) / 0.62, Float(pull.x))
         }
+        // Chasing from far (running back after a dizzy spell, pointer still):
+        // face the pointer itself, not its last movement or the idle diagonal.
+        if catchUp || dist > 48 * k { wanted = atan2(Float(to.y) / 0.62, Float(to.x)) }
         else if idle > 0.35, !m.left, act != .fall, act != .purr {
             // Settle facing the viewer, so the body never hides what the pointer is on for long.
             wanted = cos(wanted) <= 0 ? -2.35 : -0.8
