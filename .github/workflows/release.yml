@@ -30,32 +30,30 @@ jobs:
           if (Test-Path "out/Meow Cursor.exe.config") { $files += "out/Meow Cursor.exe.config" }
           Compress-Archive -Path $files -DestinationPath ../Meow-Cursor-Windows.zip -Force
           Get-Item ../Meow-Cursor-Windows.zip | Format-Table Name, Length
-      - name: Publish release v1.6.2-id
+      - name: Publish release v1.6.3-id
         working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $notes = @"
-          Meow Cursor v1.6.2-id — Windows (Bahasa Indonesia)
+          Meow Cursor v1.6.3-id — Windows (Bahasa Indonesia)
 
           Yang baru:
-          - Pas mengejar mouse, arah hadap hewannya sekarang selalu ke mouse-nya, termasuk pas lari balik habis pusing
-          - Mode titik kecil kembali seperti versi awal: nyalakan "Mouse jadi titik kecil (hewan mengejar titik)" dan panah berubah jadi titik kecil yang mengikuti mouse terus, hewannya mengejar titik itu. Mode "Hewan jadi mouse" tetap ada untuk yang mau hewannya full jadi mouse tanpa titik
+          - Pas Start Menu atau Search Windows dibuka, panah mouse biasa sekarang muncul lagi, jadi kelihatan mau klik yang mana. Begitu Start/Search ditutup, mode mouse pilihanmu balik seperti semula
 
           Perbaikan:
-          - Sebelumnya habis pusing hewan lari balik ke mouse tapi hadapnya ke arah diagonal lain, jadi kelihatan seperti lari menyamping; sekarang badannya menghadap lurus ke tujuan
-          - Pilihan titik sebelumnya tidak berfungsi sama sekali, panahnya tetap mouse biasa; sekarang titiknya benar-benar muncul
+          - Sebelumnya di Start Menu hewannya ketutup tampilan Windows dan panah/titiknya ikut tidak kelihatan, jadi tidak tahu posisi kliknya di mana; sekarang minimal panahnya selalu kelihatan di sana
 
           Cara pakai: download Meow-Cursor-Windows.zip, extract, jalankan Meow Cursor.exe.
           Windows mungkin menampilkan peringatan karena aplikasinya belum ditandatangani: klik More info lalu Run anyway.
           "@
-          gh release view v1.6.2-id *> $null
+          gh release view v1.6.3-id *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload v1.6.2-id Meow-Cursor-Windows.zip --clobber
+            gh release upload v1.6.3-id Meow-Cursor-Windows.zip --clobber
             if ($LASTEXITCODE) { exit 1 }
-            gh release edit v1.6.2-id --draft=false --title "Meow Cursor v1.6.2-id — Windows (Bahasa Indonesia)" --notes $notes
+            gh release edit v1.6.3-id --draft=false --title "Meow Cursor v1.6.3-id — Windows (Bahasa Indonesia)" --notes $notes
           } else {
-            gh release create v1.6.2-id Meow-Cursor-Windows.zip --title "Meow Cursor v1.6.2-id — Windows (Bahasa Indonesia)" --notes $notes
+            gh release create v1.6.3-id Meow-Cursor-Windows.zip --title "Meow Cursor v1.6.3-id — Windows (Bahasa Indonesia)" --notes $notes
           }
           if ($LASTEXITCODE) { exit 1 }
-          gh release view v1.6.2-id
+          gh release view v1.6.3-id
