@@ -141,6 +141,12 @@ final class Follower {
             else if m.ready || dragging || dotMode && dotDistance > 0 { wanted = atan2(Float(to.y) / 0.62, Float(to.x)) }
             else if idle > 0.35, !m.left { wanted = cos(wanted) <= 0 ? -2.35 : -0.8 }
         }
+        if (dotMode && dotDistance > 0 || dragging) && hypot(velX, velY) > 200 * Double(k) && Double(err) > 340 * Double(k) && act != .fall && act != .purr {
+            let gd = atan2(velY, velX)
+            let velHeading = Float(atan2(sin(gd) / 0.62, cos(gd)))
+            let ahead = wrapAngle(wanted - velHeading)
+            if abs(ahead) > 1.25 { wanted = wrapAngle(velHeading + (ahead > 0 ? 1.25 : -1.25)) }
+        }
         let locked = (act == .fall || act == .purr) && (!anim.finished || petting)
         var turnLeft: Float = 0
         if !locked {
@@ -150,12 +156,14 @@ final class Follower {
             // Reversing is a walking turn through the side (~4.4 rad/s, about
             // a second while stepping the arc below), not a flip on the spot.
             // Idle settling to face the viewer turns the same walking way.
-            let wantVel = max(Float(-(4.4 + 0.9 * pers.turn)), min(Float(4.4 + 0.9 * pers.turn), turn * 4.2))
-            turnVel += (wantVel - turnVel) * Float(1 - exp(-7 * dt))
+            let fastTurn = max(0, min(1, (Double(err) / Double(k) - 190) / 220 + max(0, mouseSpeed - 500) / 1600))
+            let turnCap = Float((4.4 + 0.9 * pers.turn) * (1 + 1.25 * fastTurn))
+            let wantVel = max(-turnCap, min(turnCap, turn * Float(5.2 + 4 * fastTurn)))
+            turnVel += (wantVel - turnVel) * Float(1 - exp(-(7 + 11 * fastTurn) * dt))
             var now = turnVel * Float(dt)
             if abs(now) > abs(turn) { now = turn; turnVel = turn / Float(dt) }
             anim.heading = wrapAngle(anim.heading + now)
-            anim.turnRate += (turnVel - anim.turnRate) * Float(1 - exp(-9 * dt))
+            anim.turnRate += (turnVel - anim.turnRate) * Float(1 - exp(-(9 + 7 * fastTurn) * dt))
             turnLeft = turn - now
         } else { anim.turnRate = 0; turnVel = 0 }
         let turningWalk = !locked && abs(turnLeft) > 0.35 && act != .sleep && !m.ready && !m.pull && !dragging
@@ -191,15 +199,21 @@ final class Follower {
                 // Goal behind it: creep, do not slide backwards.
                 let ha = atan2(Double(sin(anim.heading)) * 0.62, Double(cos(anim.heading)))
                 let da = Double(wrapAngle(Float(atan2(dvy, dvx) - ha))), dv0 = hypot(dvx, dvy)
-                if dv0 > 0.001 { let al = max(0, cos(da)), sc = min(1, (120 + 1500 * al * al) * Double(k) / dv0); dvx *= sc; dvy *= sc }
+                if dv0 > 0.001 { let al = max(0, cos(da)), fastGoal = max(0, min(1, (Double(err) / Double(k) - 90) / 260)), sc = min(1, (120 + 1100 * fastGoal + 1500 * al * al) * Double(k) / dv0); dvx *= sc; dvy *= sc }
                 let dv = hypot(dvx, dvy), cap = (840 + 460 * sens) * Double(k) * (0.7 + 0.3 * pers.rate)
                 if dv > cap, dv > 0.001 { dvx *= cap / dv; dvy *= cap / dv }
+                let vs0 = hypot(velX, velY), dvMag = hypot(dvx, dvy)
+                if vs0 > 200 * Double(k), dvMag > 0.001 {
+                    let limA = (4.5 + abs(Double(turnVel))) * dt
+                    let dda = Double(wrapAngle(Float(atan2(dvy, dvx) - atan2(velY, velX))))
+                    if abs(dda) > limA { let na2 = atan2(velY, velX) + max(-limA, min(limA, dda)); dvx = cos(na2) * dvMag; dvy = sin(na2) * dvMag }
+                }
                 let vb = 1 - exp(-28 * dt); velX += (dvx - velX) * vb; velY += (dvy - velY) * vb
                 let vs = hypot(velX, velY)
                 if vs > 60 * Double(k) {
                     let va = atan2(velY, velX), ha2 = atan2(Double(sin(anim.heading)) * 0.62, Double(cos(anim.heading)))
                     let da2 = Double(wrapAngle(Float(ha2 - va)))
-                    if abs(da2) > 0.35 { let vrot = abs(Double(turnVel)) + 2.5 + 0.8 * pers.turn, lim = vrot * dt, na = va + max(-lim, min(lim, da2)), vsc = 0.72 + 0.28 * max(0, cos(da2)); velX = cos(na) * vs * vsc; velY = sin(na) * vs * vsc }
+                    if abs(da2) > 0.15 { let vrot = abs(Double(turnVel)) * 1.6 + 6 + 0.8 * pers.turn, lim = vrot * dt, na = va + max(-lim, min(lim, da2)), vsc = 0.88 + 0.12 * max(0, cos(da2)); velX = cos(na) * vs * vsc; velY = sin(na) * vs * vsc }
                 }
                 pos.x += CGFloat(velX * dt); pos.y += CGFloat(velY * dt); speed = CGFloat(hypot(velX, velY))
             } else { pos.x += ex * f; pos.y += ey * f; speed = err * f / CGFloat(dt) }
@@ -259,7 +273,7 @@ final class Follower {
         else if idle > pers.sitAfter { if idle > nextStretch { nextStretch = idle + .random(in: 14...24) * pers.stretch; anim.play(.stretch, restart: true) } else { anim.play(.sit) } }
         else { anim.play(.idle) }
 
-        anim.gait = turningWalk && anim.act == .walk ? max(1.5 * Float(pers.gait), Float(pers.gait) * Float(min(2.6, max(1.1, unit / 55)))) : (m.ready || m.pull) && anim.act == .drag && !dragging ? 0.12 : Float(pers.gait) * (anim.act == .run ? Float(min(3.4, max(2, unit / 120))) : Float(min(2.6, max(1.1, unit / 55))))
+        anim.gait = turningWalk && anim.act == .walk ? max(1.5 * Float(pers.gait), Float(pers.gait) * Float(min(2.6, max(1.1, unit / 55)))) : (m.ready || m.pull) && anim.act == .drag && !dragging ? 0.12 : Float(pers.gait) * (anim.act == .run ? Float(min(4.2, max(2, unit / 100))) : Float(min(2.6, max(1.1, unit / 55))))
         if m.scroll != 0 { anim.rollSpeed = max(4, min(16, Float(abs(m.scroll)) * 1.1 + 4)) * (m.scroll > 0 ? -1 : 1) }
         anim.step(Float(dt))
     }

@@ -142,6 +142,15 @@ sealed class Follower
             else if (m.ready || dragging || dotMode && dotDistance > 0) wanted = (float)Math.Atan2(to.y / 0.62, to.x);   // settled: face the dot / clickable thing
             else if (idle > 0.35 && !m.left) wanted = cos(wanted) <= 0 ? -2.35f : -0.8f;   // settle facing the viewer
         }
+        // Fast chase: heading must not run ahead of the body's travel
+        // direction (reference: body axis follows travel, carving loops).
+        if ((dotMode && dotDistance > 0 || dragging) && hypot(velX, velY) > 200 * k && err > 340 * k && act != Act.fall && act != Act.purr)
+        {
+            double gd = Math.Atan2(velY, velX);
+            float velHeading = (float)Math.Atan2(Math.Sin(gd) / 0.62, Math.Cos(gd));
+            float ahead = wrapAngle(wanted - velHeading);
+            if (abs(ahead) > 1.25f) wanted = wrapAngle(velHeading + (ahead > 0 ? 1.25f : -1.25f));
+        }
         bool locked = (act == Act.fall || act == Act.purr) && (!anim.finished || petting);
         float turnLeft = 0;
         if (!locked)
@@ -153,12 +162,14 @@ sealed class Follower
             // in and out (head leads, spine bends via turnRate in Pose,
             // tail lags), walking an arc -- not the stiff constant-rate
             // turn, and not a flip on the spot either.
-            float wantVel = clamp(turn * 4.2f, (float)(-(4.4 + 0.9 * pers.turn)), (float)(4.4 + 0.9 * pers.turn));   // reference turn: ~0.9s to reverse, easing in/out, head leads and spine bends
-            turnVel += (wantVel - turnVel) * (float)(1 - Math.Exp(-7 * dt));
+            double fastTurn = Math.Max(0, Math.Min(1, (err / k - 190) / 220 + Math.Max(0, mouseSpeed - 500) / 1600));   // fast flick (reference video): carve wide loops at speed; slow settle stays calm
+            float turnCap = (float)((4.4 + 0.9 * pers.turn) * (1 + 1.25 * fastTurn));
+            float wantVel = clamp(turn * (float)(5.2 + 4 * fastTurn), -turnCap, turnCap);
+            turnVel += (wantVel - turnVel) * (float)(1 - Math.Exp(-(7 + 11 * fastTurn) * dt));
             float now = turnVel * (float)dt;
             if (abs(now) > abs(turn)) { now = turn; turnVel = turn / (float)dt; }
             anim.heading = wrapAngle(anim.heading + now);
-            anim.turnRate += (turnVel - anim.turnRate) * (float)(1 - Math.Exp(-9 * dt));   // bend builds and releases gradually, tail lags
+            anim.turnRate += (turnVel - anim.turnRate) * (float)(1 - Math.Exp(-(9 + 7 * fastTurn) * dt));   // bend builds and releases gradually, tail lags
             turnLeft = turn - now;
         }
         else { anim.turnRate = 0; turnVel = 0; }
@@ -203,10 +214,17 @@ sealed class Follower
                 // arcs forward while the heading walks around to the goal.
                 { double ha = Math.Atan2(sin(anim.heading) * 0.62, cos(anim.heading));
                   double da = wrapAngle((float)(Math.Atan2(dvy, dvx) - ha)), dv0 = hypot(dvx, dvy);
-                  if (dv0 > 0.001) { double al = Math.Max(0, Math.Cos(da)), sc = Math.Min(1, (120 + 1500 * al * al) * k / dv0); dvx *= sc; dvy *= sc; } }
+                  if (dv0 > 0.001) { double al = Math.Max(0, Math.Cos(da)), fastGoal = Math.Max(0, Math.Min(1, (err / k - 90) / 260)), sc = Math.Min(1, (120 + 1100 * fastGoal + 1500 * al * al) * k / dv0); dvx *= sc; dvy *= sc; }   // far goal behind: still run the loop, do not creep }
                 double dv = hypot(dvx, dvy);
                 double cap = (840 + 460 * sens) * k * (0.7 + 0.3 * pers.rate);
                 if (dv > cap && dv > 0.001) { dvx *= cap / dv; dvy *= cap / dv; }
+                // Carve, do not snap: desired velocity direction rotates
+                // gradually from current travel direction (reference loops).
+                { double vs0 = hypot(velX, velY), dvMag = hypot(dvx, dvy);
+                  if (vs0 > 200 * k && dvMag > 0.001)
+                  { double limA = (4.5 + Math.Abs(turnVel)) * dt;
+                    double dda = wrapAngle((float)(Math.Atan2(dvy, dvx) - Math.Atan2(velY, velX)));
+                    if (abs((float)dda) > limA) { double na2 = Math.Atan2(velY, velX) + clamp((float)dda, (float)-limA, (float)limA); dvx = Math.Cos(na2) * dvMag; dvy = Math.Sin(na2) * dvMag; } } }
                 double vb = 1 - Math.Exp(-28 * dt);   // snappier chase, velocity still continuous
                 velX += (dvx - velX) * vb; velY += (dvy - velY) * vb;
                 double vs = hypot(velX, velY);
@@ -214,7 +232,7 @@ sealed class Follower
                 {
                     double va = Math.Atan2(velY, velX), ha2 = Math.Atan2(sin(anim.heading) * 0.62, cos(anim.heading));
                     double da2 = wrapAngle((float)(ha2 - va));
-                    if (abs((float)da2) > 0.35) { double vrot = Math.Abs(turnVel) + 2.5 + 0.8 * pers.turn; double na = va + clamp((float)da2, (float)(-vrot * dt), (float)(vrot * dt)); double vsc = 0.72 + 0.28 * Math.Max(0, Math.Cos(da2)); velX = Math.Cos(na) * vs * vsc; velY = Math.Sin(na) * vs * vsc;   // fast turn: velocity rotates with the body and eases off, no sideways slide }
+                    if (abs((float)da2) > 0.15) { double vrot = Math.Abs(turnVel) * 1.6 + 6 + 0.8 * pers.turn; double na = va + clamp((float)da2, (float)(-vrot * dt), (float)(vrot * dt)); double vsc = 0.88 + 0.12 * Math.Max(0, Math.Cos(da2));   // keep speed through the turn like the reference, barely ease off velX = Math.Cos(na) * vs * vsc; velY = Math.Sin(na) * vs * vsc;   // fast turn: velocity rotates with the body and eases off, no sideways slide }
                 }
                 pos.x += velX * dt; pos.y += velY * dt; speed = hypot(velX, velY);
             }
@@ -279,7 +297,7 @@ sealed class Follower
         else if (idle > pers.sitAfter) { if (idle > nextStretch) { nextStretch = idle + random(14, 24) * pers.stretch; anim.play(Act.stretch, true); } else anim.play(Act.sit); }
         else anim.play(Act.idle);
 
-        anim.gait = turningWalk && anim.act == Act.walk ? Math.Max(1.6f * (float)pers.gait, (float)(pers.gait * Math.Min(2.6, Math.Max(1.1, unit / 55)))) : (m.ready || m.pull) && anim.act == Act.drag && !dragging ? 0.12f : (float)(pers.gait * (anim.act == Act.run ? Math.Min(3.4, Math.Max(2, unit / 120)) : Math.Min(2.6, Math.Max(1.1, unit / 55))));   // ready-push holds still, breathing only
+        anim.gait = turningWalk && anim.act == Act.walk ? Math.Max(1.6f * (float)pers.gait, (float)(pers.gait * Math.Min(2.6, Math.Max(1.1, unit / 55)))) : (m.ready || m.pull) && anim.act == Act.drag && !dragging ? 0.12f : (float)(pers.gait * (anim.act == Act.run ? Math.Min(4.2, Math.Max(2, unit / 100)) : Math.Min(2.6, Math.Max(1.1, unit / 55))));   // ready-push holds still, breathing only
         if (m.scroll != 0) anim.rollSpeed = clamp((float)Math.Abs(m.scroll) * 1.1f + 4, 4, 16) * (m.scroll > 0 ? -1 : 1);
         anim.step((float)dt);
     }
