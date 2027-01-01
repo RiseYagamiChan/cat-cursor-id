@@ -250,10 +250,10 @@ sealed class Animator
         break; default: break;
         }
         if (act == Act.idle || act == Act.walk || act == Act.run) {
-            float lean = push * 6, bend = (float)Math.Tanh(turnRate * 0.16f);   // bend saturates smoothly at fast-turn rates, no hard clamp kink   // spine curve: head leads into the turn, hips trail, tail lags
+            float lean = push * 6, bend = max(-1, min(1, turnRate * 0.09f));   // original bend
             p.chest.x -= lean * 0.4f; p.head.x -= lean; p.head.z -= abs(lean) * 0.3f; p.hip.z -= max(0, -lean) * 0.6f; p.earBack += max(0, push) * 0.5f;
-            p.tailUp -= push * 0.12f; p.tailSide -= bend * 1.0f; p.tailSideCurl -= bend * 0.12f;
-            p.headYaw += bend * 0.5f; p.headRoll -= bend * 0.2f; p.head.y += bend * 4.5f; p.chest.y += bend * 2.2f; p.hip.y -= bend * 3;
+            p.tailUp -= push * 0.12f; p.tailSide -= bend * 0.8f; p.tailSideCurl -= bend * 0.05f;
+            p.headYaw += bend * 0.35f; p.headRoll -= bend * 0.16f; p.head.y += bend * 3; p.hip.y -= bend * 2;
         }
         if (act == Act.idle || act == Act.sit || act == Act.walk || act == Act.loading || act == Act.play) {
             if (time > blinkAt) { p.eyeOpen = 0; }

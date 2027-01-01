@@ -24,10 +24,10 @@ struct Personality
     public double rate, turn, gait, runAt, runKeep, sitAfter, sleepAfter, sleepToy, stretch, playFrom, playFor, react, zigzag;
     public static Personality For(Animal a)
     {
-        var p = new Personality { rate = 1, turn = 1, gait = 1, runAt = 260, runKeep = 190, sitAfter = 6, sleepAfter = 40, sleepToy = 80, stretch = 1, playFrom = 1, playFor = 1, react = 18, zigzag = 0 };
-        if (a == Animal.dog) { p.rate = 1.45; p.turn = 1.35; p.gait = 1.3; p.runAt = 170; p.runKeep = 120; p.sitAfter = 3.5; p.sleepAfter = 55; p.sleepToy = 95; p.stretch = 0.6; p.playFrom = 0.6; p.playFor = 1.25; p.react = 24; }        // lincah: quick off the mark, eager to sit, stretch and play
-        else if (a == Animal.bear) { p.rate = 0.55; p.turn = 0.55; p.gait = 0.7; p.runAt = 380; p.runKeep = 300; p.sitAfter = 10; p.sleepAfter = 22; p.sleepToy = 45; p.stretch = 1.6; p.playFrom = 1.8; p.playFor = 0.7; p.react = 10; }     // lambat berat: slow to start and turn, heavy steps, naps sooner
-        else if (a == Animal.fox) { p.rate = 1.25; p.turn = 1.6; p.gait = 1.15; p.runAt = 220; p.runKeep = 160; p.sitAfter = 4.5; p.sleepAfter = 35; p.sleepToy = 70; p.stretch = 0.8; p.playFrom = 0.85; p.react = 26; p.zigzag = 1; } // gesit: fastest turn, weaves side to side at speed
+        var p = new Personality { rate = 1, turn = 1, gait = 1, runAt = 260, runKeep = 190, sitAfter = 6, sleepAfter = 40, sleepToy = 80, stretch = 1, playFrom = 1, playFor = 1, react = 9, zigzag = 0 };
+        if (a == Animal.dog) { p.rate = 1.45; p.turn = 1.35; p.gait = 1.3; p.runAt = 170; p.runKeep = 120; p.sitAfter = 3.5; p.sleepAfter = 55; p.sleepToy = 95; p.stretch = 0.6; p.playFrom = 0.6; p.playFor = 1.25; p.react = 12; }        // lincah: quick off the mark, eager to sit, stretch and play
+        else if (a == Animal.bear) { p.rate = 0.55; p.turn = 0.55; p.gait = 0.7; p.runAt = 380; p.runKeep = 300; p.sitAfter = 10; p.sleepAfter = 22; p.sleepToy = 45; p.stretch = 1.6; p.playFrom = 1.8; p.playFor = 0.7; p.react = 6; }     // lambat berat: slow to start and turn, heavy steps, naps sooner
+        else if (a == Animal.fox) { p.rate = 1.25; p.turn = 1.6; p.gait = 1.15; p.runAt = 220; p.runKeep = 160; p.sitAfter = 4.5; p.sleepAfter = 35; p.sleepToy = 70; p.stretch = 0.8; p.playFrom = 0.85; p.react = 13; p.zigzag = 1; } // gesit: fastest turn, weaves side to side at speed
         return p;
     }
 }
@@ -133,48 +133,30 @@ sealed class Follower
         double GoalX() { var gg = Rig.ProjectGround(cos(anim.heading) * 33, sin(anim.heading) * 33); return softGoal?.x ?? m.p.x - gg.x * k + (m.pull ? Math.Cos(m.pullAngle) * 26 * k : 0); }
         double GoalY() { var gg = Rig.ProjectGround(cos(anim.heading) * 33, sin(anim.heading) * 33); return softGoal?.y ?? m.p.y - (gg.y * k - 1) + (m.pull ? Math.Sin(m.pullAngle) * 0.62 * 26 * k : 0); }
         double ex = GoalX() - pos.x, ey = GoalY() - pos.y, err = hypot(ex, ey), speed = 0;
-        bool carve = dotMode && dotDistance > 0 || dragging || mouseSpeed > 420 || err > 110 * k;   // fast flick carves loops in every mode, like the reference; calm full-cat still sticks exact
-        // Face where the body is going; only once settled face the dot itself
-        // (ready/pull keep their poses). This is what stops backwards walking.
+        // Heading: the original repo's way. `wanted` already follows the
+        // trail (mouse travel direction) above; settle facing the viewer.
+        // Only exceptions: ready/pull/drag face their target, and a far
+        // still pointer (catch-up after dizzy) is faced directly.
         if (act != Act.fall && act != Act.purr)
         {
-            if (m.pull && err < 60 * k) wanted = (float)(m.pullAngle + Math.PI);   // pulling the edge: paws grip it, body leans away
-            else if (err > 9 * k) wanted = (float)Math.Atan2(ey / 0.62, ex);
-            else if (m.ready || dragging || dotMode && dotDistance > 0) wanted = (float)Math.Atan2(to.y / 0.62, to.x);   // settled: face the dot / clickable thing
-            else if (idle > 0.35 && !m.left) wanted = cos(wanted) <= 0 ? -2.35f : -0.8f;   // settle facing the viewer
-        }
-        // Fast chase: heading must not run ahead of the body's travel
-        // direction (reference: body axis follows travel, carving loops).
-        if (carve && hypot(velX, velY) > 200 * k && err > 180 * k && act != Act.fall && act != Act.purr)
-        {
-            double gd = Math.Atan2(velY, velX);
-            float velHeading = (float)Math.Atan2(Math.Sin(gd) / 0.62, Math.Cos(gd));
-            float ahead = wrapAngle(wanted - velHeading);
-            if (abs(ahead) > 1.25f) wanted = wrapAngle(velHeading + (ahead > 0 ? 1.25f : -1.25f));
+            if (m.pull && err < 60 * k) wanted = (float)(m.pullAngle + Math.PI);
+            else if (m.ready || dragging) wanted = (float)Math.Atan2(to.y / 0.62, to.x);
+            else if ((catchUp || idle > 0.35) && err > 48 * k) wanted = (float)Math.Atan2(ey / 0.62, ex);
+            else if (idle > 0.35 && !m.left && act != Act.fall && act != Act.purr) wanted = cos(wanted) <= 0 ? -2.35f : -0.8f;
         }
         bool locked = (act == Act.fall || act == Act.purr) && (!anim.finished || petting);
-        float turnLeft = 0;
         if (!locked)
         {
             float turn = wrapAngle(wanted - anim.heading);
             // Turn around through the front, so the face stays in view.
-            if (!(carve && err > 9 * k) && abs(turn) > 2.2f && sin(wanted) < 0.4f && sin(anim.heading + turn / 2) > 0.1f) turn -= turn > 0 ? 2 * PI : -2 * PI;
-            // Natural cat turn, original repo feel: angular velocity eases
-            // in and out (head leads, spine bends via turnRate in Pose,
-            // tail lags), walking an arc -- not the stiff constant-rate
-            // turn, and not a flip on the spot either.
-            double fastTurn = Math.Max(0, Math.Min(1, (err / k - 190) / 220 + Math.Max(0, mouseSpeed - 500) / 1600));   // fast flick (reference video): carve wide loops at speed; slow settle stays calm
-            float turnCap = (float)((4.4 + 0.9 * pers.turn) * (1 + 1.25 * fastTurn));
-            float wantVel = clamp(turn * (float)(5.2 + 4 * fastTurn), -turnCap, turnCap);
-            turnVel += (wantVel - turnVel) * (float)(1 - Math.Exp(-(7 + 11 * fastTurn) * dt));
-            float now = turnVel * (float)dt;
-            if (abs(now) > abs(turn)) { now = turn; turnVel = turn / (float)dt; }
+            if (abs(turn) > 2.2f && sin(wanted) < 0.4f && sin(anim.heading + turn / 2) > 0.1f) turn -= turn > 0 ? 2 * PI : -2 * PI;
+            // Original turn: exponential smoothing 18/s, cap 15 rad/s.
+            float maxTurn = (float)(dt * 15 * pers.turn);
+            float now = clamp(turn * (float)(1 - Math.Exp(-18 * pers.turn * dt)), -maxTurn, maxTurn);
             anim.heading = wrapAngle(anim.heading + now);
-            anim.turnRate += (turnVel - anim.turnRate) * (float)(1 - Math.Exp(-(9 + 7 * fastTurn) * dt));   // bend builds and releases gradually, tail lags
-            turnLeft = turn - now;
+            anim.turnRate += (now / (float)dt - anim.turnRate) * (float)(1 - Math.Exp(-20 * dt));
         }
-        else { anim.turnRate = 0; turnVel = 0; }
-        bool turningWalk = !locked && abs(turnLeft) > 0.35f && act != Act.sleep && !m.ready && !m.pull && !dragging;
+        else anim.turnRate = 0;
         ex = GoalX() - pos.x; ey = GoalY() - pos.y; err = hypot(ex, ey);
         double fade = Math.Max(0, Math.Min(1, (3 - sens) / 2.25));   // personality fades out as sensitivity rises, so at full the animal is glued to the pointer exactly as before
         if (pers.zigzag > 0 && err > 0 && !dragging)
@@ -190,66 +172,24 @@ sealed class Follower
         double pullIn = (recovering && (act == Act.fall || act == Act.wake)) || (petting && act == Act.purr) ? 0 : locked && act == Act.fall ? Math.Max(0, 1 - 90 / Math.Max(err, 1)) : 1;
         if (pullIn > 0)
         {
-            double rate = (m.left ? 46.0 : 30.0) * sens * Math.Max(1, sens) * (1 + (pers.rate - 1) * fade);   // above 1 it grows quadratically, so full sensitivity lands on the pointer with no visible lag
+            double sensRate = sens <= 1 ? Math.Pow(sens, 0.8) : Math.Pow(sens, 2.6);   // sens 1 = original 11/s; full = glued exact
+            double rate = (m.left ? 22.0 : 11.0) * sensRate * (1 + (pers.rate - 1) * fade);
             double f = (1 - Math.Exp(-rate * dt)) * pullIn;
-            // Back on its feet after a dizzy spell: run to the pointer at a normal
-            // run speed instead of closing a far gap in one exponential leap.
             if (catchUp)
             {
                 if (err <= 24 * k) catchUp = false;
                 else
                 {
                     catchUpT += dt;
-                    double ramp = Math.Min(1, catchUpT / 0.6), ease = ramp * ramp * (3 - 2 * ramp);   // stands, walks, then runs: no instant dash
-                    double boost = Math.Min(2, 1 + Math.Max(0, catchUpT - 1.5) * 0.5);   // pointer keeps fleeing: cap rises slowly, still no leap
+                    double ramp = Math.Min(1, catchUpT / 0.6), ease = ramp * ramp * (3 - 2 * ramp);
+                    double boost = Math.Min(2, 1 + Math.Max(0, catchUpT - 1.5) * 0.5);
                     double maxStep = 500 * (0.7 + 0.3 * pers.rate) * k * (0.6 + 0.4 * sens) * ease * boost * dt;
                     f = Math.Min(f, maxStep / Math.Max(err, 1));
                 }
             }
-            if (carve)
-            {
-                // Continuous velocity with a run-speed cap: the body can never
-                // jump to a swung goal in one frame, however hard the flick.
-                double dvx = ex * f / dt, dvy = ey * f / dt;
-                // Goal behind it: creep, do not slide backwards -- the body
-                // arcs forward while the heading walks around to the goal.
-                { double ha = Math.Atan2(sin(anim.heading) * 0.62, cos(anim.heading));
-                  double da = wrapAngle((float)(Math.Atan2(dvy, dvx) - ha)), dv0 = hypot(dvx, dvy);
-                  if (dv0 > 0.001) { double al = Math.Max(0, Math.Cos(da)), fastGoal = Math.Max(0, Math.Min(1, (err / k - 90) / 260)), sc = Math.Min(1, (120 + 1100 * fastGoal + 1500 * al * al) * k / dv0); dvx *= sc; dvy *= sc; }   // far goal behind: still run the loop, do not creep
-                }
-                double dv = hypot(dvx, dvy);
-                double cap = (840 + 460 * sens) * k * (0.7 + 0.3 * pers.rate);
-                if (dv > cap && dv > 0.001) { dvx *= cap / dv; dvy *= cap / dv; }
-                // Carve, do not snap: desired velocity direction rotates
-                // gradually from current travel direction (reference loops).
-                { double vs0 = hypot(velX, velY), dvMag = hypot(dvx, dvy);
-                  if (vs0 > 200 * k && dvMag > 0.001)
-                  { double limA = (4.5 + Math.Abs(turnVel)) * dt;
-                    double dda = wrapAngle((float)(Math.Atan2(dvy, dvx) - Math.Atan2(velY, velX)));
-                    if (abs((float)dda) > limA) { double na2 = Math.Atan2(velY, velX) + clamp((float)dda, (float)-limA, (float)limA); dvx = Math.Cos(na2) * dvMag; dvy = Math.Sin(na2) * dvMag; } } }
-                double vb = 1 - Math.Exp(-28 * dt);   // snappier chase, velocity still continuous
-                velX += (dvx - velX) * vb; velY += (dvy - velY) * vb;
-                double vs = hypot(velX, velY);
-                if (vs > 60 * k)
-                {
-                    double va = Math.Atan2(velY, velX), ha2 = Math.Atan2(sin(anim.heading) * 0.62, cos(anim.heading));
-                    double da2 = wrapAngle((float)(ha2 - va));
-                    if (abs((float)da2) > 0.15) { double vrot = Math.Abs(turnVel) * 1.6 + 6 + 0.8 * pers.turn; double na = va + clamp((float)da2, (float)(-vrot * dt), (float)(vrot * dt)); double vsc = 0.88 + 0.12 * Math.Max(0, Math.Cos(da2));   // keep speed through the turn like the reference, barely ease off
-                        velX = Math.Cos(na) * vs * vsc; velY = Math.Sin(na) * vs * vsc; }   // fast turn: velocity rotates with the body and eases off, no sideways slide
-                }
-                pos.x += velX * dt; pos.y += velY * dt; speed = hypot(velX, velY);
-            }
-            else { pos.x += ex * f; pos.y += ey * f; speed = err * f / dt; }
-            if (turningWalk && err < 70 * k)
-            {
-                // Step forward along the heading while turning: a small
-                // walking arc, then the goal pull settles it back.
-                double arc = Math.Min(56, 20 + 6 * Math.Abs(turnVel)) * k * Math.Sin(Math.Min(abs(turnLeft), Math.PI / 2)) * pers.gait;   // small step-around only; original had no forced arc   // arc speed breathes with the turn, not one rigid radius
-                double ax = cos(anim.heading) * arc * dt, ay = sin(anim.heading) * 0.62 * arc * dt;
-                pos.x += ax; pos.y += ay;
-                if (softGoal is P2 sg2) softGoal = new P2(sg2.x + ax, sg2.y + ay);
-                speed = Math.Max(speed, arc);
-            }
+            double stepCap = (1400 + 700 * sens) * k * dt;   // far gap: run, never leap a sixth of it in one frame
+            if (err * f > stepCap) f = stepCap / Math.Max(err, 1);
+            pos.x += ex * f; pos.y += ey * f; speed = err * f / dt;
         }
         double unit = speed / k;        // rig units per second
         double push = (unit - velocity) * (1 - Math.Exp(-pers.react * dt)); velocity += push;
@@ -258,7 +198,7 @@ sealed class Follower
         // Pick the move, most urgent first.
         anim.held = m.left || m.right || m.other;
         scrollIdle = m.scroll != 0 ? 0 : scrollIdle + dt;
-        bool moving = unit > 26 || err > 9 * k || turningWalk;
+        bool moving = unit > 26 || err > 9 * k;
         void Hit(Act a) { anim.play(a, true); cue = a; }
         if (recovering && act == Act.wake && anim.finished) { recovering = false; catchUp = true; catchUpT = 0; }   // back on its feet: run back to the pointer below
         if (petting && act == Act.purr && clock >= petUntil && shake != Act.purr) { petting = false; if (err > 24 * k) { catchUp = true; catchUpT = 0; } }   // stroke over: run back at normal speed, no leap
@@ -300,7 +240,7 @@ sealed class Follower
         else if (idle > pers.sitAfter) { if (idle > nextStretch) { nextStretch = idle + random(14, 24) * pers.stretch; anim.play(Act.stretch, true); } else anim.play(Act.sit); }
         else anim.play(Act.idle);
 
-        anim.gait = turningWalk && anim.act == Act.walk ? Math.Max(1.6f * (float)pers.gait, (float)(pers.gait * Math.Min(2.6, Math.Max(1.1, unit / 55)))) : (m.ready || m.pull) && anim.act == Act.drag && !dragging ? 0.12f : (float)(pers.gait * (anim.act == Act.run ? Math.Min(4.2, Math.Max(2, unit / 100)) : Math.Min(2.6, Math.Max(1.1, unit / 55))));   // ready-push holds still, breathing only
+        anim.gait = (m.ready || m.pull) && anim.act == Act.drag && !dragging ? 0.12f : (float)(pers.gait * (anim.act == Act.run ? Math.Min(3.4, Math.Max(2, unit / 120)) : Math.Min(2.6, Math.Max(1.1, unit / 55))));   // original gait; ready-push holds still
         if (m.scroll != 0) anim.rollSpeed = clamp((float)Math.Abs(m.scroll) * 1.1f + 4, 4, 16) * (m.scroll > 0 ? -1 : 1);
         anim.step((float)dt);
     }

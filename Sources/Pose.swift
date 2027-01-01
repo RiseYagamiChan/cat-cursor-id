@@ -265,10 +265,10 @@ final class Animator {
         default: break
         }
         if act == .idle || act == .walk || act == .run {
-            let lean = push * 6, bend = tanh(turnRate * 0.16)
+            let lean = push * 6, bend = max(-1, min(1, turnRate * 0.09))
             p.chest.x -= lean * 0.4; p.head.x -= lean; p.head.z -= abs(lean) * 0.3; p.hip.z -= max(0, -lean) * 0.6; p.earBack += max(0, push) * 0.5
-            p.tailUp -= push * 0.12; p.tailSide -= bend * 1.0; p.tailSideCurl -= bend * 0.12
-            p.headYaw += bend * 0.5; p.headRoll -= bend * 0.2; p.head.y += bend * 4.5; p.chest.y += bend * 2.2; p.hip.y -= bend * 3
+            p.tailUp -= push * 0.12; p.tailSide -= bend * 0.8; p.tailSideCurl -= bend * 0.05
+            p.headYaw += bend * 0.35; p.headRoll -= bend * 0.16; p.head.y += bend * 3; p.hip.y -= bend * 2
         }
         if [.idle, .sit, .walk, .loading, .play].contains(act) {
             if time > blinkAt { p.eyeOpen = 0 }
