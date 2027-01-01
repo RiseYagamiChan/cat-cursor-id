@@ -119,6 +119,13 @@ static class SelfTest
         Check("pointer mode: dot rests while typing", Overlay.PointerWant(false, true, true, false, false, 1) == "none1");
         Check("pointer mode: normal arrow stays", Overlay.PointerWant(false, false, false, false, false, 1) == "own");
         Check("pointer mode: full-screen gets its arrow back", Overlay.PointerWant(false, true, false, true, false, 1) == "own");
+        // Start/Search covers the animal, so every mode gets the normal arrow there.
+        Check("pointer mode: Start gets the arrow back, animal mode", Overlay.PointerWant(true, false, false, false, false, true, 1) == "own");
+        Check("pointer mode: Start gets the arrow back, dot mode", Overlay.PointerWant(false, true, false, false, false, true, 1) == "own");
+        Check("pointer mode: Start gets the arrow back while typing", Overlay.PointerWant(false, true, true, false, false, true, 1) == "own");
+        Check("shell hosts recognised", ShellUi.IsShellProcess("StartMenuExperienceHost.exe") && ShellUi.IsShellProcess("SearchHost") && ShellUi.IsShellProcess("searchui.exe") && ShellUi.IsShellProcess("ShellExperienceHost.exe"));
+        Check("shell classes recognised", ShellUi.IsShellClass("Shell_TrayWnd") && ShellUi.IsShellClass("Shell_SecondaryTrayWnd") && ShellUi.IsShellClass("NotifyIconOverflowWindow"));
+        Check("ordinary programs are not shell", !ShellUi.IsShellProcess("chrome.exe") && !ShellUi.IsShellProcess("explorer.exe") && !ShellUi.IsShellClass("CabinetWClass") && !ShellUi.IsShellProcess(null) && !ShellUi.IsShellClass(""));
         File.WriteAllText(path, log.ToString()); return ok;
     }
     sealed class Box { public MouseSample m; }

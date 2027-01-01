@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Text;
 
 static class Native
 {
@@ -47,6 +48,8 @@ static class Native
     [DllImport("user32.dll")] public static extern bool GetGUIThreadInfo(uint thread, ref GUITHREAD g);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder name, int max);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern bool QueryFullProcessImageName(IntPtr process, int flags, StringBuilder name, ref int size);
     [DllImport("user32.dll")] public static extern IntPtr OpenInputDesktop(int flags, bool inherit, uint access);
     [DllImport("user32.dll")] public static extern bool CloseDesktop(IntPtr d);
     [DllImport("kernel32.dll")] public static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
@@ -89,6 +92,55 @@ static class Reach
     {
         if (!Native.OpenProcessToken(process, 8, out var t)) return true;
         try { return !Native.GetTokenInformation(t, 20, out int on, 4, out _) || on != 0; } finally { Native.CloseHandle(t); }
+    }
+}
+
+/// The Windows shell surfaces that draw above the animal (Start, Search,
+/// taskbar flyouts, Task View): there the normal arrow must come back, or
+/// there is nothing visible to click with.
+static class ShellUi
+{
+    static readonly string[] Processes = { "StartMenuExperienceHost", "SearchHost", "SearchUI", "ShellExperienceHost", "TextInputHost" };
+    static readonly string[] Classes = { "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "NotifyIconOverflowWindow", "TopLevelWindowForOverflowXamlIsland", "MultitaskingViewFrame", "TaskSwitcherWnd", "XamlExplorerHostIslandWindow" };
+    public static bool IsShellProcess(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return false;
+        if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) name = name.Substring(0, name.Length - 4);
+        foreach (var p in Processes) if (string.Equals(name, p, StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
+    public static bool IsShellClass(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return false;
+        foreach (var c in Classes) if (string.Equals(name, c, StringComparison.Ordinal)) return true;
+        return false;
+    }
+    static IntPtr lastWindow; static uint lastPid; static bool lastShell;
+    public static bool Foreground()
+    {
+        var h = Native.GetForegroundWindow(); if (h == IntPtr.Zero) return false;
+        Native.GetWindowThreadProcessId(h, out uint pid);
+        if (h == lastWindow && pid == lastPid) return lastShell;
+        var cls = new StringBuilder(256);
+        bool shell = Native.GetClassName(h, cls, cls.Capacity) > 0 && IsShellClass(cls.ToString());
+        if (!shell && pid != 0)
+        {
+            var process = Native.OpenProcess(0x1000, false, pid);   // PROCESS_QUERY_LIMITED_INFORMATION
+            if (process != IntPtr.Zero)
+            {
+                try
+                {
+                    var path = new StringBuilder(1024); int size = path.Capacity;
+                    if (Native.QueryFullProcessImageName(process, 0, path, ref size))
+                    {
+                        string full = path.ToString(); int slash = full.LastIndexOf('\\');
+                        shell = IsShellProcess(slash >= 0 ? full.Substring(slash + 1) : full);
+                    }
+                }
+                finally { Native.CloseHandle(process); }
+            }
+        }
+        lastWindow = h; lastPid = pid; lastShell = shell; return shell;
     }
 }
 

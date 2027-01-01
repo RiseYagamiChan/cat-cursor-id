@@ -56,7 +56,12 @@ sealed class Overlay
     /// arrow becomes a small dot the animal chases (the original repo's dot,
     /// following the pointer the whole time), or the normal arrow stays.
     public static string PointerWant(bool hideArrow, bool showDot, bool typing, bool away, bool scripted, double scale) =>
-        scripted || away ? "own" : hideArrow ? "none" + scale : showDot ? (typing ? "none" : "dot") + scale : "own";
+        PointerWant(hideArrow, showDot, typing, away, scripted, false, scale);
+    /// shell: Start/Search/taskbar flyout is in front and covers the animal,
+    /// so the normal arrow returns there whatever mode was chosen; the chosen
+    /// mode is re-applied as soon as the shell surface closes.
+    public static string PointerWant(bool hideArrow, bool showDot, bool typing, bool away, bool scripted, bool shell, double scale) =>
+        scripted || away || shell ? "own" : hideArrow ? "none" + scale : showDot ? (typing ? "none" : "dot") + scale : "own";
     readonly Model model; Thread thread; volatile bool stop;
     readonly ConcurrentQueue<Action> todo = new ConcurrentQueue<Action>();
     public Follower follower; public Yarn yarn;
@@ -85,7 +90,7 @@ sealed class Overlay
             yarn = new Yarn(); follower = new Follower();
             Native.GetCursorPos(out var at); double S = Native.Scale(at), before = 0, slow = 1, raise = 0, fade = 1, scripted = 0;
             follower.jump(new P2(at.x / S + 60, -at.y / S + 30)); win.Canvas(8, 8).Clear(); win.Present(at.x, at.y, 0); win.Show(true);
-            float? volume = SystemVolume.Read(), said = null; bool busy = false, menu = false, typing = false, away = false, swapped = false, deaf = false; uint lastInput = 0; string pointer = "";
+            float? volume = SystemVolume.Read(), said = null; bool busy = false, menu = false, typing = false, away = false, shell = false, swapped = false, deaf = false; uint lastInput = 0; string pointer = "";
             var clock = System.Diagnostics.Stopwatch.StartNew();
             while (!stop)
             {
@@ -105,6 +110,7 @@ sealed class Overlay
                     menu = Native.GetGUIThreadInfo(0, ref gt) && (gt.flags & 0x14) != 0;
                     away = script == null && Native.SHQueryUserNotificationState(out int q) == 0 && q == 3;       // a full-screen game
                     var hears = script == null ? hearing() : Hearing.all; deaf = hears != Hearing.all; away |= hears == Hearing.elsewhere;
+                    shell = script == null && ShellUi.Foreground();   // Start/Search covers the animal: arrow back while it is open
                     if (!away) win.Raise();     // the taskbar comes forward whenever it is used
                 }
                 // Something was typed if Windows saw input and the mouse did nothing. No key is ever read.
@@ -126,7 +132,7 @@ sealed class Overlay
                 if (follower.idle < 0.05 || deaf || follower.calm > 30 && follower.anim.act == Act.play) typing = false;     // long over: come back and play
 
                 // Asked again now and then, because Windows reloads its pointers when the theme changes.
-                string want = PointerWant(model.set.hidePointer, model.set.showDot, typing, away, script != null, S);
+                string want = PointerWant(model.set.hidePointer, model.set.showDot, typing, away, script != null, shell, S);
                 if (want != pointer || raise > 2) { if (want == "own") SystemPointer.Restore(); else SystemPointer.Replace(want.StartsWith("dot"), S); pointer = want; }
                 if (raise > 2) raise = 0;
 
