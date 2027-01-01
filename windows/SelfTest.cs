@@ -30,7 +30,7 @@ static class SelfTest
         foreach (var a in new[] { 0.0, Math.PI / 4, Math.PI / 2, 3 * Math.PI / 4, Math.PI, -3 * Math.PI / 4, -Math.PI / 2, -Math.PI / 4 })
         {
             f = Fresh(); f.sensitivity = 0.25; double mx = 500 + 420 * Math.Cos(a), my = 500 + 420 * Math.Sin(a); float worstChase = 0;
-            for (int i = 0; i < 60; i++) { f.step(1 / 60.0, At(mx, my)); if (i >= 10 && f.gap > 60) worstChase = Math.Max(worstChase, M.abs(M.wrapAngle(f.anim.heading - (float)Math.Atan2((my - f.pos.y) / 0.62, mx - f.pos.x)))); }
+            for (int i = 0; i < 130; i++) { f.step(1 / 60.0, At(mx, my)); if (i >= 60 && f.gap > 60) // walking turn first (~1s), then faces it worstChase = Math.Max(worstChase, M.abs(M.wrapAngle(f.anim.heading - (float)Math.Atan2((my - f.pos.y) / 0.62, mx - f.pos.x)))); }
             Check($"faces the still pointer while chasing at {a * 180 / Math.PI:0} degrees", worstChase < 0.2f, worstChase);
         }
         f = Fresh(); float worstBody = 0; Go(20, f, (t, i) =>
@@ -164,6 +164,17 @@ static class SelfTest
           for (int i = 0; i < 120; i++) RevStep(1316);
           for (int i = 0; i < 240; i++) { RevStep(1316 - 4 * i); if (i > 90 && i < 200 && M.cos(f.anim.heading) < -0.3f) leftFace++; }
           Check("reversal never walks backwards or teleports", backFrames == 0 && maxStepRev < 26 && leftFace > 88, $"back {backFrames}/{moveFrames} step {maxStepRev:0.0} leftFace {leftFace}"); }
+        // Reversing / idle settling is a walking arc turn, not a flip (v1.6.9).
+        f = Fresh(); f.dotMode = true; { double mx3 = 400; for (int i = 0; i < 180; i++) { mx3 += 3; f.step(1 / 60.0, At(mx3, 500)); } Go(2, f, (t, i) => At(mx3, 500));
+          double tx3 = f.pos.x - 160, maxAng = 0, path3 = 0; float prevH3 = f.anim.heading; var prevP3 = f.pos; int walk3 = 0, turn3 = 0;
+          for (int i = 0; i < 240; i++) { f.step(1 / 60.0, At(tx3, 500)); double dh = M.abs(M.wrapAngle(f.anim.heading - prevH3)); maxAng = Math.Max(maxAng, dh * 60);
+            path3 += M.hypot(f.pos.x - prevP3.x, f.pos.y - prevP3.y); if (dh > 0.015) { turn3++; if (f.anim.act == Act.walk || f.anim.act == Act.run) walk3++; }
+            prevH3 = f.anim.heading; prevP3 = f.pos; }
+          Check("reversing walks an arc, no flip", maxAng < 5.6 && turn3 > 28 && walk3 > turn3 * 0.7 && path3 > 18, $"ang {maxAng:0.0}rad/s turn {turn3}f walk {walk3} path {path3:0}"); }
+        f = Fresh(); f.anim.heading = 0; { double maxAng = 0, path3 = 0; float prevH3 = 0; var prevP3 = f.pos; int walk3 = 0;
+          for (int i = 0; i < 240; i++) { f.step(1 / 60.0, At(533, 500)); double dh = M.abs(M.wrapAngle(f.anim.heading - prevH3)); maxAng = Math.Max(maxAng, dh * 60);
+            path3 += M.hypot(f.pos.x - prevP3.x, f.pos.y - prevP3.y); if (f.anim.act == Act.walk) walk3++; prevH3 = f.anim.heading; prevP3 = f.pos; }
+          Check("idle settle turns walking to face front", maxAng < 5.6 && walk3 > 8 && path3 > 6 && M.abs(M.wrapAngle(f.anim.heading + 0.8f)) < 0.2f, $"ang {maxAng:0.0} walk {walk3} path {path3:0} heading {f.anim.heading:0.00}"); }
         Check("pointer mode: animal is the whole mouse", Overlay.PointerWant(true, false, false, false, false, 1) == "none1");
         Check("pointer mode: arrow becomes a small dot to chase", Overlay.PointerWant(false, true, false, false, false, 1) == "dot1");
         Check("pointer mode: dot rests while typing", Overlay.PointerWant(false, true, true, false, false, 1) == "none1");
@@ -186,7 +197,7 @@ static class SelfTest
         Go(0.6, f, (t, i) => At(500, 500)); Check("resize kinds recognised", SystemPointer.IsResizeKind(32642) && SystemPointer.IsResizeKind(32644) && SystemPointer.IsResizeKind(32645) && !SystemPointer.IsResizeKind(32649) && !SystemPointer.IsResizeKind(32513));
         f = Fresh(); Go(0.8, f, (t, i) => { var m = At(500, 500); m.pull = true; m.pullAngle = 0; return m; });
         Check("resize hover pulls the edge, body outside it", f.anim.act == Act.drag && M.abs(M.wrapAngle(f.anim.heading - M.PI)) < 0.35f && f.pos.x > 500, f.anim.act + " heading " + f.anim.heading + " x " + f.pos.x);
-        Go(0.6, f, (t, i) => At(500, 500)); Check("pull pose ends when hover ends", f.anim.act == Act.idle, f.anim.act);
+        Go(2, f, (t, i) => At(500, 500)); Check("pull pose ends when hover ends", f.anim.act == Act.idle, f.anim.act);
         Check("ready pose ends when hover ends", f.anim.act == Act.idle, f.anim.act);
         Check("typing hide expires without mouse movement", !Overlay.TypingExpired(10, 8) && Overlay.TypingExpired(10, 7));
         Check("ordinary programs are not shell", !ShellUi.IsShellProcess("chrome.exe") && !ShellUi.IsShellProcess("explorer.exe") && !ShellUi.IsShellClass("CabinetWClass") && !ShellUi.IsShellProcess(null) && !ShellUi.IsShellClass(""));

@@ -28,9 +28,9 @@ enum SelfTest {
         for a in [0.0, .pi / 4, .pi / 2, 3 * .pi / 4, .pi, -3 * .pi / 4, -.pi / 2, -.pi / 4] {
             f = fresh(); f.sensitivity = 0.25
             let mx = 500 + 420 * cos(a), my = 500 + 420 * sin(a); var worst: Float = 0
-            for i in 0..<60 {
+            for i in 0..<130 {   // walking turn first (~1s), then faces it
                 f.step(1 / 60, at(CGFloat(mx), CGFloat(my)))
-                if i >= 10, f.gap > 60 { worst = max(worst, abs(wrapAngle(f.anim.heading - atan2(Float(my - Double(f.pos.y)) / 0.62, Float(mx - Double(f.pos.x)))))) }
+                if i >= 60, f.gap > 60 { worst = max(worst, abs(wrapAngle(f.anim.heading - atan2(Float(my - Double(f.pos.y)) / 0.62, Float(mx - Double(f.pos.x)))))) }
             }
             check("faces the still pointer while chasing at \(Int(a * 180 / .pi)) degrees", worst < 0.2, "\(worst)")
         }
@@ -167,6 +167,21 @@ enum SelfTest {
         for _ in 0..<120 { revStep(1316) }
         for i in 0..<240 { revStep(1316 - 4 * Double(i)); if i > 90, i < 200, cos(f.anim.heading) < -0.3 { leftFace += 1 } }
         check("reversal never walks backwards or teleports", backFrames == 0 && maxStepRev < 26 && leftFace > 88, "back \(backFrames)/\(moveFrames) step \(maxStepRev) leftFace \(leftFace)")
+        // Reversing / idle settling is a walking arc turn, not a flip (v1.6.9).
+        f = fresh(); f.dotMode = true; var mx3 = 400.0
+        for _ in 0..<180 { mx3 += 3; f.step(1 / 60.0, at(CGFloat(mx3), 500)) }
+        _ = run(2, f) { _, _ in at(CGFloat(mx3), 500) }
+        let tx3 = Double(f.pos.x) - 160; var maxAng = 0.0, path3 = 0.0, prevH3 = f.anim.heading, prevP3 = f.pos, walk3 = 0, turn3 = 0
+        for _ in 0..<240 { f.step(1 / 60.0, at(CGFloat(tx3), 500)); let dh = Double(abs(wrapAngle(f.anim.heading - prevH3))); maxAng = max(maxAng, dh * 60)
+            path3 += hypot(Double(f.pos.x - prevP3.x), Double(f.pos.y - prevP3.y))
+            if dh > 0.015 { turn3 += 1; if f.anim.act == .walk || f.anim.act == .run { walk3 += 1 } }
+            prevH3 = f.anim.heading; prevP3 = f.pos }
+        check("reversing walks an arc, no flip", maxAng < 5.6 && turn3 > 28 && Double(walk3) > Double(turn3) * 0.7 && path3 > 18, "ang \(maxAng) turn \(turn3) walk \(walk3) path \(Int(path3))")
+        f = fresh(); f.anim.heading = 0; var maxAng2 = 0.0, path4 = 0.0, prevH4: Float = 0, prevP4 = f.pos, walk4 = 0
+        for _ in 0..<240 { f.step(1 / 60.0, at(533, 500)); let dh = Double(abs(wrapAngle(f.anim.heading - prevH4))); maxAng2 = max(maxAng2, dh * 60)
+            path4 += hypot(Double(f.pos.x - prevP4.x), Double(f.pos.y - prevP4.y))
+            if f.anim.act == .walk { walk4 += 1 }; prevH4 = f.anim.heading; prevP4 = f.pos }
+        check("idle settle turns walking to face front", maxAng2 < 5.6 && walk4 > 8 && path4 > 6 && abs(wrapAngle(f.anim.heading + 0.8)) < 0.2, "ang \(maxAng2) walk \(walk4) path \(Int(path4)) heading \(f.anim.heading)")
         check("pointer mode: animal is the whole mouse", Overlay.pointerMode(hideArrow: true, showDot: false, typing: false) == "none")
         check("pointer mode: arrow becomes a small dot to chase", Overlay.pointerMode(hideArrow: false, showDot: true, typing: false) == "dot")
         check("pointer mode: dot rests while typing", Overlay.pointerMode(hideArrow: false, showDot: true, typing: true) == "none")
@@ -176,7 +191,7 @@ enum SelfTest {
         _ = run(0.6, f) { _, _ in at(500, 500) }; check("ready pose ends when hover ends", f.anim.act == .idle, "\(f.anim.act)")
         f = fresh(); _ = run(0.8, f) { _, _ in var m = at(500, 500); m.pull = true; m.pullAngle = 0; return m }
         check("resize hover pulls the edge, body outside it", f.anim.act == .drag && abs(wrapAngle(f.anim.heading - .pi)) < 0.35 && f.pos.x > 500, "\(f.anim.act) heading \(f.anim.heading) x \(f.pos.x)")
-        _ = run(0.6, f) { _, _ in at(500, 500) }; check("pull pose ends when hover ends", f.anim.act == .idle, "\(f.anim.act)")
+        _ = run(2, f) { _, _ in at(500, 500) }; check("pull pose ends when hover ends", f.anim.act == .idle, "\(f.anim.act)")
         check("pointer mode: normal arrow stays", Overlay.pointerMode(hideArrow: false, showDot: false, typing: false) == "own")
         if ProcessInfo.processInfo.environment["CATCURSOR_DIR"] != nil {
             let q = Model(), was = (q.sounds, q.soundVolume); q.sounds = false; q.soundVolume = 0.3

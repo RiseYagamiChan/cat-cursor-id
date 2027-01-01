@@ -142,14 +142,20 @@ final class Follower {
             else if idle > 0.35, !m.left { wanted = cos(wanted) <= 0 ? -2.35 : -0.8 }
         }
         let locked = (act == .fall || act == .purr) && (!anim.finished || petting)
+        var turnLeft: Float = 0
         if !locked {
             var turn = wrapAngle(wanted - anim.heading)
             // Turn around through the front, so the face stays in view.
             if !((dotMode && dotDistance > 0 || dragging) && err > 9 * k), abs(turn) > 2.2, sin(wanted) < 0.4, sin(anim.heading + turn / 2) > 0.1 { turn -= turn > 0 ? 2 * .pi : -2 * .pi }
-            let maxTurn = Float(dt * 26 * pers.turn), now = max(-maxTurn, min(maxTurn, turn * Float(1 - exp(-32 * pers.turn * dt))))
+            // Reversing is a walking turn through the side (~4.4 rad/s, about
+            // a second while stepping the arc below), not a flip on the spot.
+            // Idle settling to face the viewer turns the same walking way.
+            let maxTurn = Float(dt * (3.0 + 1.4 * pers.turn)), now = max(-maxTurn, min(maxTurn, turn * Float(1 - exp(-5 * pers.turn * dt))))
             anim.heading = wrapAngle(anim.heading + now)
-            anim.turnRate += (now / Float(dt) - anim.turnRate) * Float(1 - exp(-34 * dt))
+            anim.turnRate += (now / Float(dt) - anim.turnRate) * Float(1 - exp(-12 * dt))
+            turnLeft = turn - now
         } else { anim.turnRate = 0 }
+        let turningWalk = !locked && abs(turnLeft) > 0.3 && act != .sleep && !m.ready && !m.pull && !dragging
         goal = goalPoint(); ex = goal.x - pos.x; ey = goal.y - pos.y; err = hypot(ex, ey)
         let fade = min(1, max(0, (3 - sens) / 2.25))   // personality fades out as sensitivity rises, so at full the animal is glued to the pointer exactly as before
         if pers.zigzag > 0, err > 0, !dragging {
@@ -179,11 +185,29 @@ final class Follower {
             }
             if dotMode && dotDistance > 0 || dragging {
                 var dvx = Double(ex * f) / dt, dvy = Double(ey * f) / dt
+                // Goal behind it: creep, do not slide backwards.
+                let ha = atan2(Double(sin(anim.heading)) * 0.62, Double(cos(anim.heading)))
+                let da = Double(wrapAngle(Float(atan2(dvy, dvx) - ha))), dv0 = hypot(dvx, dvy)
+                if dv0 > 0.001 { let al = max(0, cos(da)), sc = min(1, (54 + 1200 * al * al) * Double(k) / dv0); dvx *= sc; dvy *= sc }
                 let dv = hypot(dvx, dvy), cap = (650 + 380 * sens) * Double(k) * (0.7 + 0.3 * pers.rate)
                 if dv > cap, dv > 0.001 { dvx *= cap / dv; dvy *= cap / dv }
                 let vb = 1 - exp(-16 * dt); velX += (dvx - velX) * vb; velY += (dvy - velY) * vb
+                let vs = hypot(velX, velY)
+                if vs > 60 * Double(k) {
+                    let va = atan2(velY, velX), ha2 = atan2(Double(sin(anim.heading)) * 0.62, Double(cos(anim.heading)))
+                    let da2 = Double(wrapAngle(Float(ha2 - va)))
+                    if abs(da2) > 1.2 { let lim = (3.0 + 1.4 * pers.turn) * dt, na = va + max(-lim, min(lim, da2)); velX = cos(na) * vs; velY = sin(na) * vs }
+                }
                 pos.x += CGFloat(velX * dt); pos.y += CGFloat(velY * dt); speed = CGFloat(hypot(velX, velY))
             } else { pos.x += ex * f; pos.y += ey * f; speed = err * f / CGFloat(dt) }
+            if turningWalk, err < 70 * k {
+                // Step forward along the heading while turning: walking arc.
+                let arc = 56 * Double(k) * sin(min(Double(abs(turnLeft)), .pi / 2)) * pers.gait
+                let ax = Double(cos(anim.heading)) * arc * dt, ay = Double(sin(anim.heading)) * 0.62 * arc * dt
+                pos.x += CGFloat(ax); pos.y += CGFloat(ay)
+                if var sg2 = softGoal { sg2.x += CGFloat(ax); sg2.y += CGFloat(ay); softGoal = sg2 }
+                speed = max(speed, CGFloat(arc))
+            }
         }
         let unit = speed / k   // rig units per second
         let push = (Double(unit) - velocity) * (1 - exp(-pers.react * dt)); velocity += push
@@ -193,7 +217,7 @@ final class Follower {
         anim.held = m.left || m.right || m.other
 
         scrollIdle = m.scroll != 0 ? 0 : scrollIdle + dt
-        let moving = unit > 26 || err > 9 * k
+        let moving = unit > 26 || err > 9 * k || turningWalk
         if recovering, act == .wake, anim.finished { recovering = false; catchUp = true; catchUpT = 0 }   // back on its feet: run back to the pointer below
         if petting, act == .purr, clock >= petUntil, shake != .purr { petting = false; if err > 24 * k { catchUp = true; catchUpT = 0 } }   // stroke over: run back at normal speed, no leap
         if let s = shake {
@@ -232,7 +256,7 @@ final class Follower {
         else if idle > pers.sitAfter { if idle > nextStretch { nextStretch = idle + .random(in: 14...24) * pers.stretch; anim.play(.stretch, restart: true) } else { anim.play(.sit) } }
         else { anim.play(.idle) }
 
-        anim.gait = (m.ready || m.pull) && anim.act == .drag && !dragging ? 0.12 : Float(pers.gait) * (anim.act == .run ? Float(min(3.4, max(2, unit / 120))) : Float(min(2.6, max(1.1, unit / 55))))
+        anim.gait = turningWalk && anim.act == .walk ? max(1.5 * Float(pers.gait), Float(pers.gait) * Float(min(2.6, max(1.1, unit / 55)))) : (m.ready || m.pull) && anim.act == .drag && !dragging ? 0.12 : Float(pers.gait) * (anim.act == .run ? Float(min(3.4, max(2, unit / 120))) : Float(min(2.6, max(1.1, unit / 55))))
         if m.scroll != 0 { anim.rollSpeed = max(4, min(16, Float(abs(m.scroll)) * 1.1 + 4)) * (m.scroll > 0 ? -1 : 1) }
         anim.step(Float(dt))
     }
