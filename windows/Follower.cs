@@ -214,7 +214,8 @@ sealed class Follower
                 // arcs forward while the heading walks around to the goal.
                 { double ha = Math.Atan2(sin(anim.heading) * 0.62, cos(anim.heading));
                   double da = wrapAngle((float)(Math.Atan2(dvy, dvx) - ha)), dv0 = hypot(dvx, dvy);
-                  if (dv0 > 0.001) { double al = Math.Max(0, Math.Cos(da)), fastGoal = Math.Max(0, Math.Min(1, (err / k - 90) / 260)), sc = Math.Min(1, (120 + 1100 * fastGoal + 1500 * al * al) * k / dv0); dvx *= sc; dvy *= sc; }   // far goal behind: still run the loop, do not creep }
+                  if (dv0 > 0.001) { double al = Math.Max(0, Math.Cos(da)), fastGoal = Math.Max(0, Math.Min(1, (err / k - 90) / 260)), sc = Math.Min(1, (120 + 1100 * fastGoal + 1500 * al * al) * k / dv0); dvx *= sc; dvy *= sc; }   // far goal behind: still run the loop, do not creep
+                }
                 double dv = hypot(dvx, dvy);
                 double cap = (840 + 460 * sens) * k * (0.7 + 0.3 * pers.rate);
                 if (dv > cap && dv > 0.001) { dvx *= cap / dv; dvy *= cap / dv; }
@@ -232,7 +233,8 @@ sealed class Follower
                 {
                     double va = Math.Atan2(velY, velX), ha2 = Math.Atan2(sin(anim.heading) * 0.62, cos(anim.heading));
                     double da2 = wrapAngle((float)(ha2 - va));
-                    if (abs((float)da2) > 0.15) { double vrot = Math.Abs(turnVel) * 1.6 + 6 + 0.8 * pers.turn; double na = va + clamp((float)da2, (float)(-vrot * dt), (float)(vrot * dt)); double vsc = 0.88 + 0.12 * Math.Max(0, Math.Cos(da2));   // keep speed through the turn like the reference, barely ease off velX = Math.Cos(na) * vs * vsc; velY = Math.Sin(na) * vs * vsc;   // fast turn: velocity rotates with the body and eases off, no sideways slide }
+                    if (abs((float)da2) > 0.15) { double vrot = Math.Abs(turnVel) * 1.6 + 6 + 0.8 * pers.turn; double na = va + clamp((float)da2, (float)(-vrot * dt), (float)(vrot * dt)); double vsc = 0.88 + 0.12 * Math.Max(0, Math.Cos(da2));   // keep speed through the turn like the reference, barely ease off
+                        velX = Math.Cos(na) * vs * vsc; velY = Math.Sin(na) * vs * vsc; }   // fast turn: velocity rotates with the body and eases off, no sideways slide
                 }
                 pos.x += velX * dt; pos.y += velY * dt; speed = hypot(velX, velY);
             }
