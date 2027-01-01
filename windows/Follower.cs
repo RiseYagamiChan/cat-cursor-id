@@ -51,7 +51,7 @@ sealed class Follower
     double velocity, scrollIdle = 9, dirX, runX, runStart, clock, cooldown, nextStretch = 14;
     float wanted = -2.3f; bool dragging, recovering, catchUp, petting; double catchUpT, petUntil;   // catchUp: running back after a dizzy spell or a purr, at normal run speed   // recovering: dizzy from a hard shake, then getting up   // petting: enjoying being stroked, stays put until petUntil
     readonly List<(double at, double speed)> reversals = new List<(double, double)>();
-    double mouseSpeed, leashLen, velX, velY; P2? softGoal;   // softGoal: trail point dragged behind the dot (the original repo's trail, stretched to the chosen distance)
+    double mouseSpeed, leashLen, velX, velY; float turnVel;   // heading angular velocity: eases in/out like the original, never constant-rate stiff P2? softGoal;   // softGoal: trail point dragged behind the dot (the original repo's trail, stretched to the chosen distance)
 
     public void step(double dt, MouseSample m)
     {
@@ -148,17 +148,20 @@ sealed class Follower
             float turn = wrapAngle(wanted - anim.heading);
             // Turn around through the front, so the face stays in view.
             if (!((dotMode && dotDistance > 0 || dragging) && err > 9 * k) && abs(turn) > 2.2f && sin(wanted) < 0.4f && sin(anim.heading + turn / 2) > 0.1f) turn -= turn > 0 ? 2 * PI : -2 * PI;
-            // Reversing is a walking turn through the side, like the reference:
-            // ~4.4 rad/s, about a second to turn around while stepping (arc
-            // below), not a 0.12s flip on the spot. Idle settling to face the
-            // viewer turns the same walking way.
-            float maxTurn = (float)(dt * (3.0 + 1.4 * pers.turn)), now = clamp(turn * (float)(1 - Math.Exp(-5 * pers.turn * dt)), -maxTurn, maxTurn);
+            // Natural cat turn, original repo feel: angular velocity eases
+            // in and out (head leads, spine bends via turnRate in Pose,
+            // tail lags), walking an arc -- not the stiff constant-rate
+            // turn, and not a flip on the spot either.
+            float wantVel = clamp(turn * 10f, (float)(-(8 + 2 * pers.turn)), (float)(8 + 2 * pers.turn));   // original: 15 rad/s cap, 18/s smoothing; cap here only stops the instant flip
+            turnVel += (wantVel - turnVel) * (float)(1 - Math.Exp(-18 * dt));
+            float now = turnVel * (float)dt;
+            if (abs(now) > abs(turn)) { now = turn; turnVel = turn / (float)dt; }
             anim.heading = wrapAngle(anim.heading + now);
-            anim.turnRate += (now / (float)dt - anim.turnRate) * (float)(1 - Math.Exp(-12 * dt));
+            anim.turnRate += (turnVel - anim.turnRate) * (float)(1 - Math.Exp(-20 * dt));   // original smoothing
             turnLeft = turn - now;
         }
-        else anim.turnRate = 0;
-        bool turningWalk = !locked && abs(turnLeft) > 0.3f && act != Act.sleep && !m.ready && !m.pull && !dragging;
+        else { anim.turnRate = 0; turnVel = 0; }
+        bool turningWalk = !locked && abs(turnLeft) > 0.6f && act != Act.sleep && !m.ready && !m.pull && !dragging;
         ex = GoalX() - pos.x; ey = GoalY() - pos.y; err = hypot(ex, ey);
         double fade = Math.Max(0, Math.Min(1, (3 - sens) / 2.25));   // personality fades out as sensitivity rises, so at full the animal is glued to the pointer exactly as before
         if (pers.zigzag > 0 && err > 0 && !dragging)
@@ -219,7 +222,7 @@ sealed class Follower
             {
                 // Step forward along the heading while turning: a small
                 // walking arc, then the goal pull settles it back.
-                double arc = 56 * k * Math.Sin(Math.Min(abs(turnLeft), Math.PI / 2)) * pers.gait;
+                double arc = 26 * k * Math.Sin(Math.Min(abs(turnLeft), Math.PI / 2)) * pers.gait;   // small step-around only; original had no forced arc   // arc speed breathes with the turn, not one rigid radius
                 double ax = cos(anim.heading) * arc * dt, ay = sin(anim.heading) * 0.62 * arc * dt;
                 pos.x += ax; pos.y += ay;
                 if (softGoal is P2 sg2) softGoal = new P2(sg2.x + ax, sg2.y + ay);

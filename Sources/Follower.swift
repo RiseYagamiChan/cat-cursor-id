@@ -53,7 +53,7 @@ final class Follower {
     private var clock: Double = 0, cooldown: Double = 0, nextStretch = 14.0
     private(set) var calm: Double = 0
     private var playFrom = 12.0, playFor = 15.0     // calm: no mouse and no keyboard
-    private var mouseSpeed = 0.0, leashLen = 0.0, velX = 0.0, velY = 0.0   // softGoal: trail point dragged behind the dot (original trail, stretched)
+    private var mouseSpeed = 0.0, leashLen = 0.0, velX = 0.0, velY = 0.0, turnVel: Float = 0   // softGoal: trail point dragged behind the dot (original trail, stretched)
     private var softGoal: CGPoint?
 
     func step(_ dt: Double, _ m: MouseSample) {
@@ -150,12 +150,15 @@ final class Follower {
             // Reversing is a walking turn through the side (~4.4 rad/s, about
             // a second while stepping the arc below), not a flip on the spot.
             // Idle settling to face the viewer turns the same walking way.
-            let maxTurn = Float(dt * (3.0 + 1.4 * pers.turn)), now = max(-maxTurn, min(maxTurn, turn * Float(1 - exp(-5 * pers.turn * dt))))
+            let wantVel = max(Float(-(8 + 2 * pers.turn)), min(Float(8 + 2 * pers.turn), turn * 10))
+            turnVel += (wantVel - turnVel) * Float(1 - exp(-18 * dt))
+            var now = turnVel * Float(dt)
+            if abs(now) > abs(turn) { now = turn; turnVel = turn / Float(dt) }
             anim.heading = wrapAngle(anim.heading + now)
-            anim.turnRate += (now / Float(dt) - anim.turnRate) * Float(1 - exp(-12 * dt))
+            anim.turnRate += (turnVel - anim.turnRate) * Float(1 - exp(-20 * dt))
             turnLeft = turn - now
-        } else { anim.turnRate = 0 }
-        let turningWalk = !locked && abs(turnLeft) > 0.3 && act != .sleep && !m.ready && !m.pull && !dragging
+        } else { anim.turnRate = 0; turnVel = 0 }
+        let turningWalk = !locked && abs(turnLeft) > 0.6 && act != .sleep && !m.ready && !m.pull && !dragging
         goal = goalPoint(); ex = goal.x - pos.x; ey = goal.y - pos.y; err = hypot(ex, ey)
         let fade = min(1, max(0, (3 - sens) / 2.25))   // personality fades out as sensitivity rises, so at full the animal is glued to the pointer exactly as before
         if pers.zigzag > 0, err > 0, !dragging {
@@ -202,7 +205,7 @@ final class Follower {
             } else { pos.x += ex * f; pos.y += ey * f; speed = err * f / CGFloat(dt) }
             if turningWalk, err < 70 * k {
                 // Step forward along the heading while turning: walking arc.
-                let arc = 56 * Double(k) * sin(min(Double(abs(turnLeft)), .pi / 2)) * pers.gait
+                let arc = 26 * Double(k) * sin(min(Double(abs(turnLeft)), .pi / 2)) * pers.gait
                 let ax = Double(cos(anim.heading)) * arc * dt, ay = Double(sin(anim.heading)) * 0.62 * arc * dt
                 pos.x += CGFloat(ax); pos.y += CGFloat(ay)
                 if var sg2 = softGoal { sg2.x += CGFloat(ax); sg2.y += CGFloat(ay); softGoal = sg2 }
