@@ -118,6 +118,8 @@ static class SelfTest
         b1.Save(); Lang.Use("en"); var again = new Model(); Check("the language is remembered", again.set.language == nl.id && Lang.Now.id == nl.id); Lang.Remove(nl); again.Speak(""); Check("a language can be removed", Lang.All.Count == had - 1 && Lang.Now.file == null); again.Speak("en"); again.Save();
         b1.AtLogin = true; bool on = b1.AtLogin; b1.AtLogin = false; Check("opens at sign-in, and can be turned off", on && !b1.AtLogin);
         Check("update tags read as versions", Updater.Parse("v1.4.3-id").ToString(3) == "1.4.3" && Updater.Parse("nonsense") == null && Updater.Newer("v99.0.0") && !Updater.Newer("v0.0.1"));
+        { string a1 = Updater.AsideName(@"D:\x\Meow Cursor.exe"), a2 = Updater.AsideName(@"D:\x\Meow Cursor.exe");
+          Check("update aside names are unique and recognised", a1 != a2 && Updater.IsAside(@"D:\x\Meow Cursor.exe", a1) && Updater.IsAside(@"D:\x\Meow Cursor.exe", @"D:\x\Meow Cursor.exe.old") && !Updater.IsAside(@"D:\x\Meow Cursor.exe", @"D:\x\Meow Cursor.exe.config.old-1")); }
         // Pointer modes: animal full (no dot), small dot to chase, normal arrow.
         // Dot distance: soft leash behind the travel direction, dot stays visible.
         foreach (var a in new[] { 0.0, Math.PI / 4, Math.PI / 2, 3 * Math.PI / 4, Math.PI, -3 * Math.PI / 4, -Math.PI / 2, -Math.PI / 4 })

@@ -37,10 +37,59 @@ static class Updater
         timer = new System.Threading.Timer(_ => { if (model.set.autoUpdate) Check(false); }, null, 2000, 5 * 60 * 1000);   // popup soon after launch, then every 5 minutes
     }
 
+    /// A fresh aside name every time, so a stale .old that Windows refuses to
+    /// delete (read-only, locked, odd permissions) can never block an update.
+    public static string AsideName(string path)
+    {
+        string name;
+        do name = path + ".old-" + DateTime.Now.ToString("yyyyMMddHHmmss") + "-" + Guid.NewGuid().ToString("N").Substring(0, 8);
+        while (File.Exists(name));
+        return name;
+    }
+    public static bool IsAside(string path, string candidate) =>
+        candidate != null && Path.GetFileName(candidate).StartsWith(Path.GetFileName(path) + ".old", StringComparison.OrdinalIgnoreCase);
+
+    static void ClearReadOnly(string f)
+    {
+        try { var a = File.GetAttributes(f); if ((a & FileAttributes.ReadOnly) != 0) File.SetAttributes(f, a & ~FileAttributes.ReadOnly); }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+    }
+    static bool TryDelete(string f)
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            try { if (!File.Exists(f)) return true; ClearReadOnly(f); File.Delete(f); return true; }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Thread.Sleep(150); }
+        }
+        return !File.Exists(f);
+    }
+    static void MoveRetry(string from, string to)
+    {
+        for (int i = 0; ; i++)
+        {
+            try { ClearReadOnly(from); File.Move(from, to); return; }
+            catch (Exception e) when ((e is IOException || e is UnauthorizedAccessException) && i < 4) { Thread.Sleep(200); }
+        }
+    }
+    static void CopyRetry(string from, string to)
+    {
+        for (int i = 0; ; i++)
+        {
+            try { File.Copy(from, to); ClearReadOnly(to); return; }
+            catch (Exception e) when ((e is IOException || e is UnauthorizedAccessException) && i < 4) { TryDelete(to); Thread.Sleep(200); }
+        }
+    }
+
     static void CleanOld()
     {
-        foreach (var f in new[] { Program.Exe + ".old", Program.Exe + ".config.old" })
-            try { if (File.Exists(f)) File.Delete(f); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+        try
+        {
+            string dir = Path.GetDirectoryName(Program.Exe);
+            foreach (var path in new[] { Program.Exe, Program.Exe + ".config" })
+                foreach (var f in Directory.GetFiles(dir, Path.GetFileName(path) + ".old*"))
+                    if (IsAside(path, f)) TryDelete(f);   // best effort: leftovers never block anything
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
     }
 
     public static void Check(bool manual)
@@ -129,15 +178,25 @@ static class Updater
             string fresh = Path.Combine(dir, "Meow Cursor.exe"); if (!File.Exists(fresh)) fresh = Path.Combine(dir, "Cat Cursor.exe");
             if (!File.Exists(fresh) || new FileInfo(fresh).Length < 100000) throw new InvalidOperationException(Asset);
 
-            aside = Program.Exe + ".old"; try { if (File.Exists(aside)) File.Delete(aside); } catch (IOException) { aside += "-" + DateTime.Now.ToString("HHmmss"); }
-            File.Move(Program.Exe, aside);                                // a running .exe can be renamed, not overwritten
-            try { File.Copy(fresh, Program.Exe); }
-            catch { File.Move(aside, Program.Exe); throw; }
             string freshConfig = Path.Combine(dir, Path.GetFileName(fresh) + ".config"), config = Program.Exe + ".config";
-            if (File.Exists(freshConfig))
+            aside = AsideName(Program.Exe);
+            MoveRetry(Program.Exe, aside);                                // a running .exe can be renamed, not overwritten
+            try
             {
-                if (File.Exists(config)) { configAside = config + ".old"; try { if (File.Exists(configAside)) File.Delete(configAside); } catch (IOException) { } File.Move(config, configAside); }
-                File.Copy(freshConfig, config);
+                CopyRetry(fresh, Program.Exe);
+                if (File.Exists(freshConfig))
+                {
+                    if (File.Exists(config)) { configAside = AsideName(config); MoveRetry(config, configAside); }
+                    CopyRetry(freshConfig, config);
+                }
+            }
+            catch
+            {
+                // Roll both files back so a half-swapped install never remains.
+                if (configAside != null && File.Exists(configAside)) { TryDelete(config); try { MoveRetry(configAside, config); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { } }
+                TryDelete(Program.Exe);
+                try { MoveRetry(aside, Program.Exe); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+                throw;
             }
             model.Save();
             Process.Start(new ProcessStartInfo(Program.Exe, "--after-update") { UseShellExecute = false });
@@ -146,8 +205,8 @@ static class Updater
         catch (Exception e) { Say(Lang.L("update.failed", "reason", e.Message)); }
         finally
         {
-            try { File.Delete(zip); } catch (IOException) { }
-            try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch (IOException) { }
+            TryDelete(zip);
+            try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
         }
     }
 }
