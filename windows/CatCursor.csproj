@@ -19,7 +19,8 @@
     <Product>Meow Cursor</Product>
     <AssemblyTitle>Meow Cursor</AssemblyTitle>
     <Company>Wynne</Company>
-    <GenerateSupportedRuntime>true</GenerateSupportedRuntime>
+    <!-- No .exe.config beside the exe: one file only. .NET Framework 4.8 ships with Windows 10/11 and the app reads no config. -->
+    <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="System.Web.Extensions" />

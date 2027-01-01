@@ -48,6 +48,11 @@ static class Updater
     }
     public static bool IsAside(string path, string candidate) =>
         candidate != null && Path.GetFileName(candidate).StartsWith(Path.GetFileName(path) + ".old", StringComparison.OrdinalIgnoreCase);
+    /// Leftovers beside the single exe: update asides, plus the .exe.config
+    /// older versions shipped (the app is one file now and reads no config).
+    public static bool IsStale(string exe, string candidate) =>
+        candidate != null && (string.Equals(candidate, exe + ".config", StringComparison.OrdinalIgnoreCase)
+            || IsAside(exe, candidate) || IsAside(exe + ".config", candidate));
 
     static void ClearReadOnly(string f)
     {
@@ -84,10 +89,10 @@ static class Updater
     {
         try
         {
-            string dir = Path.GetDirectoryName(Program.Exe);
-            foreach (var path in new[] { Program.Exe, Program.Exe + ".config" })
-                foreach (var f in Directory.GetFiles(dir, Path.GetFileName(path) + ".old*"))
-                    if (IsAside(path, f)) TryDelete(f);   // best effort: leftovers never block anything
+            string dir = Path.GetDirectoryName(Program.Exe), name = Path.GetFileName(Program.Exe);
+            foreach (var pattern in new[] { name + ".old*", name + ".config*" })
+                foreach (var f in Directory.GetFiles(dir, pattern))
+                    if (IsStale(Program.Exe, f)) TryDelete(f);   // best effort: leftovers never block anything
         }
         catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
     }
@@ -162,7 +167,7 @@ static class Updater
     {
         string zip = Path.Combine(Path.GetTempPath(), "meowcursor-" + Parse(tag).ToString(3) + ".zip");
         string dir = Path.Combine(Path.GetTempPath(), "meowcursor-update-" + Guid.NewGuid().ToString("N"));
-        string aside = null, configAside = null;
+        string aside = null;
         try
         {
             using (var resp = Get(url).GetResponse())
@@ -173,31 +178,22 @@ static class Updater
                 foreach (var entry in archive.Entries)
                 {
                     string name = Path.GetFileName(entry.FullName);       // flat names only, nothing escapes the folder
-                    if (name == "Meow Cursor.exe" || name == "Meow Cursor.exe.config" || name == "Cat Cursor.exe" || name == "Cat Cursor.exe.config") entry.ExtractToFile(Path.Combine(dir, name), true);
+                    if (name == "Meow Cursor.exe" || name == "Cat Cursor.exe") entry.ExtractToFile(Path.Combine(dir, name), true);   // one file only: any .config in a zip is ignored
                 }
             string fresh = Path.Combine(dir, "Meow Cursor.exe"); if (!File.Exists(fresh)) fresh = Path.Combine(dir, "Cat Cursor.exe");
             if (!File.Exists(fresh) || new FileInfo(fresh).Length < 100000) throw new InvalidOperationException(Asset);
 
-            string freshConfig = Path.Combine(dir, Path.GetFileName(fresh) + ".config"), config = Program.Exe + ".config";
             aside = AsideName(Program.Exe);
             MoveRetry(Program.Exe, aside);                                // a running .exe can be renamed, not overwritten
-            try
-            {
-                CopyRetry(fresh, Program.Exe);
-                if (File.Exists(freshConfig))
-                {
-                    if (File.Exists(config)) { configAside = AsideName(config); MoveRetry(config, configAside); }
-                    CopyRetry(freshConfig, config);
-                }
-            }
+            try { CopyRetry(fresh, Program.Exe); }
             catch
             {
-                // Roll both files back so a half-swapped install never remains.
-                if (configAside != null && File.Exists(configAside)) { TryDelete(config); try { MoveRetry(configAside, config); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { } }
+                // Roll the exe back so a half-swapped install never remains.
                 TryDelete(Program.Exe);
                 try { MoveRetry(aside, Program.Exe); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
                 throw;
             }
+            TryDelete(Program.Exe + ".config");   // stale config from older versions; the new start retries in CleanOld
             model.Save();
             Process.Start(new ProcessStartInfo(Program.Exe, "--after-update") { UseShellExecute = false });
             app.Dispatcher.BeginInvoke(new Action(app.Shutdown));

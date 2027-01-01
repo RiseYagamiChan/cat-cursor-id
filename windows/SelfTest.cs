@@ -120,6 +120,7 @@ static class SelfTest
         Check("update tags read as versions", Updater.Parse("v1.4.3-id").ToString(3) == "1.4.3" && Updater.Parse("nonsense") == null && Updater.Newer("v99.0.0") && !Updater.Newer("v0.0.1"));
         { string a1 = Updater.AsideName(@"D:\x\Meow Cursor.exe"), a2 = Updater.AsideName(@"D:\x\Meow Cursor.exe");
           Check("update aside names are unique and recognised", a1 != a2 && Updater.IsAside(@"D:\x\Meow Cursor.exe", a1) && Updater.IsAside(@"D:\x\Meow Cursor.exe", @"D:\x\Meow Cursor.exe.old") && !Updater.IsAside(@"D:\x\Meow Cursor.exe", @"D:\x\Meow Cursor.exe.config.old-1")); }
+        Check("stale config and asides are recognised, the exe is not", Updater.IsStale(@"D:\x\Meow Cursor.exe", @"D:\x\Meow Cursor.exe.config") && Updater.IsStale(@"D:\x\Meow Cursor.exe", @"D:\x\Meow Cursor.exe.config.old") && Updater.IsStale(@"D:\x\Meow Cursor.exe", @"D:\x\Meow Cursor.exe.old-20270101-abcd") && !Updater.IsStale(@"D:\x\Meow Cursor.exe", @"D:\x\Meow Cursor.exe") && !Updater.IsStale(@"D:\x\Meow Cursor.exe", @"D:\x\Meow Cursor.exe.config.bak"));
         // Pointer modes: animal full (no dot), small dot to chase, normal arrow.
         // Dot distance: soft leash behind the travel direction, dot stays visible.
         foreach (var a in new[] { 0.0, Math.PI / 4, Math.PI / 2, 3 * Math.PI / 4, Math.PI, -3 * Math.PI / 4, -Math.PI / 2, -Math.PI / 4 })
