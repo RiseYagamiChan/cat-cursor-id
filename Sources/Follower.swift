@@ -135,7 +135,9 @@ final class Follower {
             }
             let breathe = idle > 0.35 ? 1 + 0.045 * sin(clock * 1.7 + pers.rate * 2) : 1
             let closeness = animal == .dog ? 0.92 : animal == .bear ? 1.08 : 1
-            let wantLeash = min(140, max(0, dotDistance)) * Double(k) * (0.88 + 0.38 * tanh(mouseSpeed / 450)) * breathe * closeness
+            let distFrac = min(140, max(0, dotDistance)) / 140
+            let effDist = min(140, max(0, dotDistance)) * (1 + 0.9 * distFrac * distFrac)   // slider top end really is far
+            let wantLeash = effDist * Double(k) * (0.88 + 0.38 * tanh(mouseSpeed / 450)) * breathe * closeness
             leash += (wantLeash - leash) * (1 - exp(-2.6 * dt))
             goal.x -= CGFloat(travelX * leash); goal.y -= CGFloat(travelY * 0.62 * leash)
             if let sg = softGoal { let gl = CGFloat(1 - exp(-(5 + 9 * sens) * dt)); softGoal = CGPoint(x: sg.x + (goal.x - sg.x) * gl, y: sg.y + (goal.y - sg.y) * gl) } else { softGoal = goal }

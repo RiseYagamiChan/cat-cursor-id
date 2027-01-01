@@ -139,6 +139,10 @@ enum SelfTest {
         }
         f = fresh(); f.dotMode = true; f.dotDistance = 0; _ = run(3, f) { _, _ in at(800, 500) }
         check("dot distance 0 glues on like before", f.gap < 45, "gap \(Int(f.gap))")
+        f = fresh(); f.dotMode = true; f.dotDistance = 140; var mx2 = 500.0
+        for i in 0..<300 { mx2 = 500 + 3.2 * Double(i); f.step(1 / 60.0, at(CGFloat(mx2), 500)) }
+        _ = run(6, f) { _, _ in at(CGFloat(mx2), 500) }
+        check("dot distance full is really far", f.gap > 170, "gap \(Int(f.gap))")
         f = fresh(); f.dotMode = true; var gaps: [Double] = []; var pts: [CGPoint] = []
         for i in 0..<110 { f.step(1 / 60.0, at(CGFloat(300 + 5 * i), 500)); pts.append(f.pos); gaps.append(Double(f.gap)) }
         for i in 0..<110 { f.step(1 / 60.0, at(850, CGFloat(500 + 5 * i))); pts.append(f.pos); gaps.append(Double(f.gap)) }

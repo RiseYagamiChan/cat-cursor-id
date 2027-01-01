@@ -128,7 +128,9 @@ sealed class Follower
             }
             double breathe = idle > 0.35 ? 1 + 0.045 * Math.Sin(clock * 1.7 + pers.rate * 2) : 1;
             double closeness = animal == Animal.dog ? 0.92 : animal == Animal.bear ? 1.08 : 1;
-            double wantLeash = Math.Max(0, Math.Min(140, dotDistance)) * k * (0.88 + 0.38 * Math.Tanh(mouseSpeed / 450)) * breathe * closeness;
+            double distFrac = Math.Max(0, Math.Min(140, dotDistance)) / 140;
+            double effDist = Math.Max(0, Math.Min(140, dotDistance)) * (1 + 0.9 * distFrac * distFrac);   // slider top end really is far: 140 -> ~266 rig units, default 72 barely changes
+            double wantLeash = effDist * k * (0.88 + 0.38 * Math.Tanh(mouseSpeed / 450)) * breathe * closeness;
             leash += (wantLeash - leash) * (1 - Math.Exp(-2.6 * dt));   // stretches at speed, settles back slowly
             goalX -= travelX * leash; goalY -= travelY * 0.62 * leash;
             if (softGoal is P2 sg) { double gl = 1 - Math.Exp(-(5 + 9 * sens) * dt); softGoal = new P2(sg.x + (goalX - sg.x) * gl, sg.y + (goalY - sg.y) * gl); }

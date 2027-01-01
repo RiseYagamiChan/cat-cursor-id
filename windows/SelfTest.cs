@@ -135,6 +135,8 @@ static class SelfTest
         }
         f = Fresh(); f.dotMode = true; f.dotDistance = 0; Go(3, f, (t, i) => At(800, 500));
         Check("dot distance 0 glues on like before", f.gap < 45, f.gap);
+        f = Fresh(); f.dotMode = true; f.dotDistance = 140; { double mx2 = 500; for (int i = 0; i < 300; i++) { mx2 = 500 + 3.2 * i; f.step(1 / 60.0, At(mx2, 500)); } Go(6, f, (t, i) => At(mx2, 500)); }
+        Check("dot distance full is really far", f.gap > 170, f.gap);
         f = Fresh(); f.dotMode = true; var gaps = new List<double>(); var pts = new List<P2>();
         for (int i = 0; i < 110; i++) { f.step(1 / 60.0, At(300 + 5 * i, 500)); pts.Add(f.pos); gaps.Add(f.gap); }
         for (int i = 0; i < 110; i++) { f.step(1 / 60.0, At(850, 500 + 5 * i)); pts.Add(f.pos); gaps.Add(f.gap); }
