@@ -199,13 +199,13 @@ final class Follower {
                 if vs > 60 * Double(k) {
                     let va = atan2(velY, velX), ha2 = atan2(Double(sin(anim.heading)) * 0.62, Double(cos(anim.heading)))
                     let da2 = Double(wrapAngle(Float(ha2 - va)))
-                    if abs(da2) > 1.2 { let lim = (2.1 + 0.8 * pers.turn) * dt, na = va + max(-lim, min(lim, da2)); velX = cos(na) * vs; velY = sin(na) * vs }
+                    if abs(da2) > 0.35 { let vrot = abs(Double(turnVel)) + 2.5 + 0.8 * pers.turn, lim = vrot * dt, na = va + max(-lim, min(lim, da2)), vsc = 0.72 + 0.28 * max(0, cos(da2)); velX = cos(na) * vs * vsc; velY = sin(na) * vs * vsc }
                 }
                 pos.x += CGFloat(velX * dt); pos.y += CGFloat(velY * dt); speed = CGFloat(hypot(velX, velY))
             } else { pos.x += ex * f; pos.y += ey * f; speed = err * f / CGFloat(dt) }
             if turningWalk, err < 70 * k {
                 // Step forward along the heading while turning: walking arc.
-                let arc = 38 * Double(k) * sin(min(Double(abs(turnLeft)), .pi / 2)) * pers.gait
+                let arc = min(56, 20 + 6 * abs(Double(turnVel))) * Double(k) * sin(min(Double(abs(turnLeft)), .pi / 2)) * pers.gait
                 let ax = Double(cos(anim.heading)) * arc * dt, ay = Double(sin(anim.heading)) * 0.62 * arc * dt
                 pos.x += CGFloat(ax); pos.y += CGFloat(ay)
                 if var sg2 = softGoal { sg2.x += CGFloat(ax); sg2.y += CGFloat(ay); softGoal = sg2 }

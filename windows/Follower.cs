@@ -214,7 +214,7 @@ sealed class Follower
                 {
                     double va = Math.Atan2(velY, velX), ha2 = Math.Atan2(sin(anim.heading) * 0.62, cos(anim.heading));
                     double da2 = wrapAngle((float)(ha2 - va));
-                    if (abs((float)da2) > 1.2) { double na = va + clamp((float)da2, (float)(-(2.1 + 0.8 * pers.turn) * dt), (float)((2.1 + 0.8 * pers.turn) * dt)); velX = Math.Cos(na) * vs; velY = Math.Sin(na) * vs; }
+                    if (abs((float)da2) > 0.35) { double vrot = Math.Abs(turnVel) + 2.5 + 0.8 * pers.turn; double na = va + clamp((float)da2, (float)(-vrot * dt), (float)(vrot * dt)); double vsc = 0.72 + 0.28 * Math.Max(0, Math.Cos(da2)); velX = Math.Cos(na) * vs * vsc; velY = Math.Sin(na) * vs * vsc;   // fast turn: velocity rotates with the body and eases off, no sideways slide }
                 }
                 pos.x += velX * dt; pos.y += velY * dt; speed = hypot(velX, velY);
             }
@@ -223,7 +223,7 @@ sealed class Follower
             {
                 // Step forward along the heading while turning: a small
                 // walking arc, then the goal pull settles it back.
-                double arc = 38 * k * Math.Sin(Math.Min(abs(turnLeft), Math.PI / 2)) * pers.gait;   // small step-around only; original had no forced arc   // arc speed breathes with the turn, not one rigid radius
+                double arc = Min(56, 20 + 6 * Math.Abs(turnVel)) * k * Math.Sin(Math.Min(abs(turnLeft), Math.PI / 2)) * pers.gait;   // small step-around only; original had no forced arc   // arc speed breathes with the turn, not one rigid radius
                 double ax = cos(anim.heading) * arc * dt, ay = sin(anim.heading) * 0.62 * arc * dt;
                 pos.x += ax; pos.y += ay;
                 if (softGoal is P2 sg2) softGoal = new P2(sg2.x + ax, sg2.y + ay);
