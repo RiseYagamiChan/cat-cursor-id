@@ -50,7 +50,7 @@ sealed class Follower
     P2? last, trail, downAt, rightDownAt; bool wasDragging;            // trail: dragged behind the pointer like a leash, so the cat faces where it is going
     double velocity, scrollIdle = 9, dirX, runX, runStart, clock, cooldown, nextStretch = 14;
     float wanted = -2.3f; bool dragging, recovering, catchUp, petting; double catchUpT, petUntil;   // catchUp: running back after a dizzy spell or a purr, at normal run speed   // recovering: dizzy from a hard shake, then getting up   // petting: enjoying being stroked, stays put until petUntil
-    readonly List<(double at, double speed, double amp)> reversals = new List<(double, double)>();
+    readonly List<(double at, double speed, double amp)> reversals = new List<(double, double, double)>();
     double mouseSpeed, leashLen, velX, velY; float turnVel;   // heading angular velocity: eases in/out like the original, never constant-rate stiff
     P2? softGoal;   // trail point dragged behind the dot (the original repo's trail, stretched to the chosen distance)
 
