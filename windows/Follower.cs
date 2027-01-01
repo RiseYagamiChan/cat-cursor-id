@@ -47,7 +47,7 @@ sealed class Follower
     public Act? cue;                    // set for the one frame where a move with a sound begins
     P2? last, trail, downAt;            // trail: dragged behind the pointer like a leash, so the cat faces where it is going
     double velocity, scrollIdle = 9, dirX, runX, runStart, clock, cooldown, nextStretch = 14;
-    float wanted = -2.3f; bool dragging;
+    float wanted = -2.3f; bool dragging, recovering, catchUp; double catchUpT;   // catchUp: running back after a dizzy spell, at normal run speed   // recovering: dizzy from a hard shake, then getting up, before it chases the pointer again
     readonly List<(double at, double speed)> reversals = new List<(double, double)>();
 
     public void step(double dt, MouseSample m)
@@ -61,6 +61,7 @@ sealed class Follower
         if (idle == 0 || m.typed) { if (calm > 0) { playFrom = random(11, 14) * pers.playFrom; playFor = random(14, 20) * pers.playFor; } calm = 0; } else calm += dt;
         shrink += ((m.small ? 0.62 : 1) - shrink) * (1 - Math.Exp(-12 * dt));
         double k = size * shrink; var act = anim.act;
+        if (recovering && act != Act.fall && act != Act.wake) recovering = false;   // interrupted some other way: no longer getting up from a fall
 
         // Shake: several quick left-right reversals. Speed tells petting from shaking.
         if (dx != 0)
@@ -110,12 +111,27 @@ sealed class Follower
             ex += -sin(anim.heading) * sway; ey += cos(anim.heading) * 0.62 * sway; err = hypot(ex, ey);
         }
         gap = dist;
-        // Busy spinning or purring: stay put, but glide along if the pointer leaves.
-        double pullIn = locked ? Math.Max(0, 1 - 90 / Math.Max(err, 1)) : 1;
+        // Dizzy (and getting up after it): stay exactly where it fell, however far the pointer goes.
+        // Purring: stay put, but glide along if the pointer leaves.
+        double pullIn = recovering && (act == Act.fall || act == Act.wake) ? 0 : locked ? Math.Max(0, 1 - 90 / Math.Max(err, 1)) : 1;
         if (pullIn > 0)
         {
             double rate = (m.left ? 46.0 : 30.0) * sens * Math.Max(1, sens) * (1 + (pers.rate - 1) * fade);   // above 1 it grows quadratically, so full sensitivity lands on the pointer with no visible lag
             double f = (1 - Math.Exp(-rate * dt)) * pullIn;
+            // Back on its feet after a dizzy spell: run to the pointer at a normal
+            // run speed instead of closing a far gap in one exponential leap.
+            if (catchUp)
+            {
+                if (err <= 24 * k) catchUp = false;
+                else
+                {
+                    catchUpT += dt;
+                    double ramp = Math.Min(1, catchUpT / 0.35), ease = ramp * ramp * (3 - 2 * ramp);
+                    double boost = Math.Min(2, 1 + Math.Max(0, catchUpT - 1.5) * 0.5);   // pointer keeps fleeing: cap rises slowly, still no leap
+                    double maxStep = 500 * (0.7 + 0.3 * pers.rate) * k * (0.6 + 0.4 * sens) * ease * boost * dt;
+                    f = Math.Min(f, maxStep / Math.Max(err, 1));
+                }
+            }
             pos.x += ex * f; pos.y += ey * f; speed = err * f / dt;
         }
         double unit = speed / k;        // rig units per second
@@ -129,11 +145,14 @@ sealed class Follower
         scrollIdle = m.scroll != 0 ? 0 : scrollIdle + dt;
         bool moving = unit > 26 || err > 9 * k;
         void Hit(Act a) { anim.play(a, true); cue = a; }
+        if (recovering && act == Act.wake && anim.finished) { recovering = false; catchUp = true; catchUpT = 0; }   // back on its feet: run back to the pointer below
         if (shake is Act s)
         {
-            if (s == Act.fall) { anim.heading = cos(anim.heading) <= 0 ? -2.75f : -0.4f; wanted = anim.heading; }
+            if (s == Act.fall) { anim.heading = cos(anim.heading) <= 0 ? -2.75f : -0.4f; wanted = anim.heading; recovering = true; catchUp = false; }
             Hit(s);
         }
+        else if (recovering && act == Act.fall && anim.finished) anim.play(Act.wake, true);   // dizzy spell over: get up first
+        else if (recovering && (act == Act.fall || act == Act.wake)) { }   // still dizzy / getting up: clicks and scroll wait
         else if (m.leftClicks > 0) Hit(Act.leftPaw);
         else if (m.rightClicks > 0) Hit(Act.rightPaw);
         else if (m.otherClicks > 0) Hit(Act.bothPaws);
@@ -165,5 +184,5 @@ sealed class Follower
         if (m.scroll != 0) anim.rollSpeed = clamp((float)Math.Abs(m.scroll) * 1.1f + 4, 4, 16) * (m.scroll > 0 ? -1 : 1);
         anim.step((float)dt);
     }
-    public void jump(P2 p) { pos = p; last = p; trail = null; }
+    public void jump(P2 p) { pos = p; last = p; trail = null; recovering = false; catchUp = false; }
 }

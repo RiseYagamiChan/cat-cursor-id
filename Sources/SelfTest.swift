@@ -42,17 +42,32 @@ enum SelfTest {
         f = fresh(); check("busy waits", run(0.2, f) { _, _ in var m = at(500, 500); m.busy = true; return m }.contains(.loading))
         f = fresh(); var s = run(1.6, f) { t, _ in at(500 + 35 * CGFloat(sin(t * 2 * .pi * 3)), 500) }; check("gentle shake purrs", s.contains(.purr) && !s.contains(.fall))
         f = fresh(); s = run(1.6, f) { t, _ in at(500 + 150 * CGFloat(sin(t * 2 * .pi * 4)), 500) }; check("hard shake falls", s.contains(.fall) && !s.contains(.purr))
-        for (n, wide, fast, a) in [("spinning", 150.0, 4.0, Act.fall), ("purring", 35.0, 3.0, Act.purr)] {
-            f = fresh()
-            for i in 0..<200 where f.anim.act != a { f.step(1 / 60.0, at(500 + CGFloat(wide * sin(Double(i) / 60 * 2 * .pi * fast)), 500)) }
+        f = fresh()
+        for i in 0..<200 where f.anim.act != .purr { f.step(1 / 60.0, at(500 + CGFloat(35 * sin(Double(i) / 60 * 2 * .pi * 3)), 500)) }
+        do {
             var stalls = 0, busy = 0, far: CGFloat = 0
             for i in 0..<100 {
                 let q = Double(i) / 60 * 2.2, p = f.pos
                 f.step(1 / 60.0, at(500 + CGFloat(400 * sin(q)), 900 - CGFloat(400 * cos(q))))
-                if f.anim.act == a { busy += 1 }
+                if f.anim.act == .purr { busy += 1 }
                 if i > 30 { far = max(far, f.gap); if hypot(f.pos.x - p.x, f.pos.y - p.y) < 2 { stalls += 1 } }
             }
-            check("glides along while \(n)", stalls == 0 && busy == 100 && far < 260)
+            check("glides along while purring", stalls == 0 && busy == 100 && far < 260)
+        }
+        f = fresh()
+        for i in 0..<200 where f.anim.act != .fall { f.step(1 / 60.0, at(500 + CGFloat(150 * sin(Double(i) / 60 * 2 * .pi * 4)), 500)) }
+        do {
+            let fell = f.pos; var busy = 0
+            for i in 0..<100 {
+                let q = Double(i) / 60 * 2.2
+                f.step(1 / 60.0, at(500 + CGFloat(400 * sin(q)), 900 - CGFloat(400 * cos(q))))
+                if f.anim.act == .fall { busy += 1 }
+            }
+            check("stays put while dizzy, however far the pointer goes", busy == 100 && f.pos == fell, "\(busy) dizzy frames")
+            var seq: [Act] = []
+            for _ in 0..<(60 * 4) { f.step(1 / 60.0, at(900, 900)); if seq.last != f.anim.act { seq.append(f.anim.act) } }
+            let wakeAt = seq.firstIndex(of: .wake), chaseAt = seq.firstIndex { $0 == .walk || $0 == .run }
+            check("gets up first, then chases the pointer again", wakeAt != nil && chaseAt != nil && wakeAt! < chaseAt! && f.gap < 45, "\(seq) gap \(Int(f.gap))")
         }
         f = fresh(); s = run(60, f) { _, _ in at(500, 500) }; check("sits, then sleeps", s.contains(.sit) && f.anim.act == .sleep)
         check("wakes", run(0.3, f) { _, _ in at(530, 500) }.contains(.wake))

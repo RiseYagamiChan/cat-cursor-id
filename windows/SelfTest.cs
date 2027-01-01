@@ -42,12 +42,14 @@ static class SelfTest
         Check("volume talks", Does(0.1, Act.meow, (i, b) => b.m.volume = i == 1 ? 0.5f : (float?)null)); Check("busy waits", Does(0.2, Act.loading, (i, b) => b.m.busy = true));
         f = Fresh(); var s = Go(1.6, f, (t, i) => At(500 + 35 * Math.Sin(t * 2 * Math.PI * 3), 500)); Check("gentle shake purrs", s.Contains(Act.purr) && !s.Contains(Act.fall));
         f = Fresh(); s = Go(1.6, f, (t, i) => At(500 + 150 * Math.Sin(t * 2 * Math.PI * 4), 500)); Check("hard shake falls", s.Contains(Act.fall) && !s.Contains(Act.purr));
-        foreach (var (n, wide, fast, a) in new[] { ("spinning", 150.0, 4.0, Act.fall), ("purring", 35.0, 3.0, Act.purr) })
-        {
-            f = Fresh(); for (int i = 0; i < 200 && f.anim.act != a; i++) f.step(1 / 60.0, At(500 + wide * Math.Sin(i / 60.0 * 2 * Math.PI * fast), 500));
-            int stalls = 0, busy = 0; double far = 0; for (int i = 0; i < 100; i++) { double q = i / 60.0 * 2.2; var p = f.pos; f.step(1 / 60.0, At(500 + 400 * Math.Sin(q), 900 - 400 * Math.Cos(q))); if (f.anim.act == a) busy++; if (i > 30) { far = Math.Max(far, f.gap); if (M.hypot(f.pos.x - p.x, f.pos.y - p.y) < 2) stalls++; } }
-            Check("glides along while " + n, stalls == 0 && busy == 100 && far < 260, $"{stalls} stalls, {busy} frames, {far:0} away");
-        }
+        f = Fresh(); for (int i = 0; i < 200 && f.anim.act != Act.purr; i++) f.step(1 / 60.0, At(500 + 35 * Math.Sin(i / 60.0 * 2 * Math.PI * 3), 500));
+        { int stalls = 0, busy = 0; double far = 0; for (int i = 0; i < 100; i++) { double q = i / 60.0 * 2.2; var p = f.pos; f.step(1 / 60.0, At(500 + 400 * Math.Sin(q), 900 - 400 * Math.Cos(q))); if (f.anim.act == Act.purr) busy++; if (i > 30) { far = Math.Max(far, f.gap); if (M.hypot(f.pos.x - p.x, f.pos.y - p.y) < 2) stalls++; } }
+          Check("glides along while purring", stalls == 0 && busy == 100 && far < 260, $"{stalls} stalls, {busy} frames, {far:0} away"); }
+        f = Fresh(); for (int i = 0; i < 200 && f.anim.act != Act.fall; i++) f.step(1 / 60.0, At(500 + 150 * Math.Sin(i / 60.0 * 2 * Math.PI * 4), 500));
+        { var fell = f.pos; int busy = 0; for (int i = 0; i < 100; i++) { double q = i / 60.0 * 2.2; f.step(1 / 60.0, At(500 + 400 * Math.Sin(q), 900 - 400 * Math.Cos(q))); if (f.anim.act == Act.fall) busy++; }
+          Check("stays put while dizzy, however far the pointer goes", busy == 100 && f.pos.x == fell.x && f.pos.y == fell.y, $"{busy} dizzy frames, moved {M.hypot(f.pos.x - fell.x, f.pos.y - fell.y):0.0}");
+          var seq = new List<Act>(); for (int i = 0; i < 60 * 4; i++) { f.step(1 / 60.0, At(900, 900)); if (seq.Count == 0 || seq[seq.Count - 1] != f.anim.act) seq.Add(f.anim.act); }
+          Check("gets up first, then chases the pointer again", seq.Contains(Act.wake) && seq.IndexOf(Act.wake) < seq.FindIndex(a => a == Act.walk || a == Act.run) && f.gap < 45, string.Join(">", seq) + $" gap {f.gap:0}"); }
         f = Fresh(); s = Go(60, f, (t, i) => At(500, 500)); Check("sits, then sleeps", s.Contains(Act.sit) && f.anim.act == Act.sleep); Check("wakes", Go(0.3, f, (t, i) => At(530, 500)).Contains(Act.wake));
         f = Fresh(); f.allowSleep = false; Check("no nap when off", !Go(60, f, (t, i) => At(500, 500)).Contains(Act.sleep));
         var dog = Personality.For(Animal.dog); var bear = Personality.For(Animal.bear); var fox = Personality.For(Animal.fox); var cat = Personality.For(Animal.cat);

@@ -45,7 +45,7 @@ final class Follower {
     private var trail: CGPoint?           // dragged behind the pointer like a leash, so the cat faces where it is going
     private var velocity = 0.0
     private var wanted: Float = -2.3
-    private var downAt: CGPoint?, dragging = false, scrollIdle: Double = 9
+    private var downAt: CGPoint?, dragging = false, recovering = false, catchUp = false, catchUpT = 0.0, scrollIdle: Double = 9   // catchUp: running back after a dizzy spell, at normal run speed   // recovering: dizzy from a hard shake, then getting up, before it chases the pointer again
     private var reversals: [(at: Double, speed: Double)] = [], dirX: CGFloat = 0, runX: CGFloat = 0, runStart: Double = 0
     private var clock: Double = 0, cooldown: Double = 0, nextStretch = 14.0
     private(set) var calm: Double = 0
@@ -62,6 +62,7 @@ final class Follower {
         if idle == 0 || m.typed { if calm > 0 { playFrom = .random(in: 11...14) * pers.playFrom; playFor = .random(in: 14...20) * pers.playFor }; calm = 0 } else { calm += dt }
         shrink += ((m.small ? 0.62 : 1) - shrink) * CGFloat(1 - exp(-12 * dt))
         let k = size * shrink, act = anim.act
+        if recovering, act != .fall, act != .wake { recovering = false }   // interrupted some other way: no longer getting up from a fall
 
         // Shake: several quick left-right reversals. Speed tells petting from shaking.
         if dx != 0 {
@@ -114,10 +115,23 @@ final class Follower {
         }
         gap = dist
         var speed: CGFloat = 0
-        // Busy spinning or purring: stay put, but glide along if the pointer leaves.
-        let pullIn = locked ? max(0, 1 - 90 / max(err, 1)) : 1
+        // Dizzy (and getting up after it): stay exactly where it fell, however far the pointer goes.
+        // Purring: stay put, but glide along if the pointer leaves.
+        let pullIn: CGFloat = recovering && (act == .fall || act == .wake) ? 0 : locked ? max(0, 1 - 90 / max(err, 1)) : 1
         if pullIn > 0 {
-            let f = CGFloat(1 - exp(-(m.left ? 46.0 : 30.0) * sens * max(1, sens) * (1 + (pers.rate - 1) * fade) * dt)) * pullIn   // quadratic above 1: full sensitivity, no visible lag
+            var f = CGFloat(1 - exp(-(m.left ? 46.0 : 30.0) * sens * max(1, sens) * (1 + (pers.rate - 1) * fade) * dt)) * pullIn   // quadratic above 1: full sensitivity, no visible lag
+            // Back on its feet after a dizzy spell: run to the pointer at a normal
+            // run speed instead of closing a far gap in one exponential leap.
+            if catchUp {
+                if err <= 24 * k { catchUp = false }
+                else {
+                    catchUpT += dt
+                    let ramp = min(1, catchUpT / 0.35), ease = ramp * ramp * (3 - 2 * ramp)
+                    let boost = min(2, 1 + max(0, catchUpT - 1.5) * 0.5)   // pointer keeps fleeing: cap rises slowly, still no leap
+                    let maxStep = 500 * (0.7 + 0.3 * pers.rate) * Double(k) * (0.6 + 0.4 * sens) * ease * boost * dt
+                    f = min(f, CGFloat(maxStep) / max(err, 1))
+                }
+            }
             pos.x += ex * f; pos.y += ey * f
             speed = err * f / CGFloat(dt)
         }
@@ -131,10 +145,13 @@ final class Follower {
         if !m.left { downAt = nil; dragging = false } else if let d = downAt, hypot(m.p.x - d.x, m.p.y - d.y) > 6 { dragging = true }
         scrollIdle = m.scroll != 0 ? 0 : scrollIdle + dt
         let moving = unit > 26 || err > 9 * k
+        if recovering, act == .wake, anim.finished { recovering = false; catchUp = true; catchUpT = 0 }   // back on its feet: run back to the pointer below
         if let s = shake {
-            if s == .fall { anim.heading = cos(anim.heading) <= 0 ? -2.75 : -0.4; wanted = anim.heading }
+            if s == .fall { anim.heading = cos(anim.heading) <= 0 ? -2.75 : -0.4; wanted = anim.heading; recovering = true; catchUp = false }
             anim.play(s, restart: true); cue = s
         }
+        else if recovering, act == .fall, anim.finished { anim.play(.wake, restart: true) }   // dizzy spell over: get up first
+        else if recovering, act == .fall || act == .wake { }   // still dizzy / getting up: clicks and scroll wait
         else if m.leftClicks > 0 { anim.play(.leftPaw, restart: true); cue = .leftPaw }
         else if m.rightClicks > 0 { anim.play(.rightPaw, restart: true); cue = .rightPaw }
         else if m.otherClicks > 0 { anim.play(.bothPaws, restart: true); cue = .bothPaws }
@@ -165,5 +182,5 @@ final class Follower {
         if m.scroll != 0 { anim.rollSpeed = max(4, min(16, Float(abs(m.scroll)) * 1.1 + 4)) * (m.scroll > 0 ? -1 : 1) }
         anim.step(Float(dt))
     }
-    func jump(to p: CGPoint) { pos = p; last = p }
+    func jump(to p: CGPoint) { pos = p; last = p; trail = nil; recovering = false; catchUp = false }
 }
