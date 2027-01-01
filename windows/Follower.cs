@@ -153,16 +153,16 @@ sealed class Follower
             // in and out (head leads, spine bends via turnRate in Pose,
             // tail lags), walking an arc -- not the stiff constant-rate
             // turn, and not a flip on the spot either.
-            float wantVel = clamp(turn * 10f, (float)(-(8 + 2 * pers.turn)), (float)(8 + 2 * pers.turn));   // original: 15 rad/s cap, 18/s smoothing; cap here only stops the instant flip
-            turnVel += (wantVel - turnVel) * (float)(1 - Math.Exp(-18 * dt));
+            float wantVel = clamp(turn * 4.2f, (float)(-(4.4 + 0.9 * pers.turn)), (float)(4.4 + 0.9 * pers.turn));   // reference turn: ~0.9s to reverse, easing in/out, head leads and spine bends
+            turnVel += (wantVel - turnVel) * (float)(1 - Math.Exp(-7 * dt));
             float now = turnVel * (float)dt;
             if (abs(now) > abs(turn)) { now = turn; turnVel = turn / (float)dt; }
             anim.heading = wrapAngle(anim.heading + now);
-            anim.turnRate += (turnVel - anim.turnRate) * (float)(1 - Math.Exp(-20 * dt));   // original smoothing
+            anim.turnRate += (turnVel - anim.turnRate) * (float)(1 - Math.Exp(-9 * dt));   // bend builds and releases gradually, tail lags
             turnLeft = turn - now;
         }
         else { anim.turnRate = 0; turnVel = 0; }
-        bool turningWalk = !locked && abs(turnLeft) > 0.6f && act != Act.sleep && !m.ready && !m.pull && !dragging;
+        bool turningWalk = !locked && abs(turnLeft) > 0.35f && act != Act.sleep && !m.ready && !m.pull && !dragging;
         ex = GoalX() - pos.x; ey = GoalY() - pos.y; err = hypot(ex, ey);
         double fade = Math.Max(0, Math.Min(1, (3 - sens) / 2.25));   // personality fades out as sensitivity rises, so at full the animal is glued to the pointer exactly as before
         if (pers.zigzag > 0 && err > 0 && !dragging)
@@ -214,7 +214,7 @@ sealed class Follower
                 {
                     double va = Math.Atan2(velY, velX), ha2 = Math.Atan2(sin(anim.heading) * 0.62, cos(anim.heading));
                     double da2 = wrapAngle((float)(ha2 - va));
-                    if (abs((float)da2) > 1.2) { double na = va + clamp((float)da2, (float)(-(3.0 + 1.4 * pers.turn) * dt), (float)((3.0 + 1.4 * pers.turn) * dt)); velX = Math.Cos(na) * vs; velY = Math.Sin(na) * vs; }
+                    if (abs((float)da2) > 1.2) { double na = va + clamp((float)da2, (float)(-(2.1 + 0.8 * pers.turn) * dt), (float)((2.1 + 0.8 * pers.turn) * dt)); velX = Math.Cos(na) * vs; velY = Math.Sin(na) * vs; }
                 }
                 pos.x += velX * dt; pos.y += velY * dt; speed = hypot(velX, velY);
             }
@@ -223,7 +223,7 @@ sealed class Follower
             {
                 // Step forward along the heading while turning: a small
                 // walking arc, then the goal pull settles it back.
-                double arc = 26 * k * Math.Sin(Math.Min(abs(turnLeft), Math.PI / 2)) * pers.gait;   // small step-around only; original had no forced arc   // arc speed breathes with the turn, not one rigid radius
+                double arc = 38 * k * Math.Sin(Math.Min(abs(turnLeft), Math.PI / 2)) * pers.gait;   // small step-around only; original had no forced arc   // arc speed breathes with the turn, not one rigid radius
                 double ax = cos(anim.heading) * arc * dt, ay = sin(anim.heading) * 0.62 * arc * dt;
                 pos.x += ax; pos.y += ay;
                 if (softGoal is P2 sg2) softGoal = new P2(sg2.x + ax, sg2.y + ay);
@@ -279,7 +279,7 @@ sealed class Follower
         else if (idle > pers.sitAfter) { if (idle > nextStretch) { nextStretch = idle + random(14, 24) * pers.stretch; anim.play(Act.stretch, true); } else anim.play(Act.sit); }
         else anim.play(Act.idle);
 
-        anim.gait = turningWalk && anim.act == Act.walk ? Math.Max(1.5f * (float)pers.gait, (float)(pers.gait * Math.Min(2.6, Math.Max(1.1, unit / 55)))) : (m.ready || m.pull) && anim.act == Act.drag && !dragging ? 0.12f : (float)(pers.gait * (anim.act == Act.run ? Math.Min(3.4, Math.Max(2, unit / 120)) : Math.Min(2.6, Math.Max(1.1, unit / 55))));   // ready-push holds still, breathing only
+        anim.gait = turningWalk && anim.act == Act.walk ? Math.Max(1.6f * (float)pers.gait, (float)(pers.gait * Math.Min(2.6, Math.Max(1.1, unit / 55)))) : (m.ready || m.pull) && anim.act == Act.drag && !dragging ? 0.12f : (float)(pers.gait * (anim.act == Act.run ? Math.Min(3.4, Math.Max(2, unit / 120)) : Math.Min(2.6, Math.Max(1.1, unit / 55))));   // ready-push holds still, breathing only
         if (m.scroll != 0) anim.rollSpeed = clamp((float)Math.Abs(m.scroll) * 1.1f + 4, 4, 16) * (m.scroll > 0 ? -1 : 1);
         anim.step((float)dt);
     }

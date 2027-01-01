@@ -150,15 +150,15 @@ final class Follower {
             // Reversing is a walking turn through the side (~4.4 rad/s, about
             // a second while stepping the arc below), not a flip on the spot.
             // Idle settling to face the viewer turns the same walking way.
-            let wantVel = max(Float(-(8 + 2 * pers.turn)), min(Float(8 + 2 * pers.turn), turn * 10))
-            turnVel += (wantVel - turnVel) * Float(1 - exp(-18 * dt))
+            let wantVel = max(Float(-(4.4 + 0.9 * pers.turn)), min(Float(4.4 + 0.9 * pers.turn), turn * 4.2))
+            turnVel += (wantVel - turnVel) * Float(1 - exp(-7 * dt))
             var now = turnVel * Float(dt)
             if abs(now) > abs(turn) { now = turn; turnVel = turn / Float(dt) }
             anim.heading = wrapAngle(anim.heading + now)
-            anim.turnRate += (turnVel - anim.turnRate) * Float(1 - exp(-20 * dt))
+            anim.turnRate += (turnVel - anim.turnRate) * Float(1 - exp(-9 * dt))
             turnLeft = turn - now
         } else { anim.turnRate = 0; turnVel = 0 }
-        let turningWalk = !locked && abs(turnLeft) > 0.6 && act != .sleep && !m.ready && !m.pull && !dragging
+        let turningWalk = !locked && abs(turnLeft) > 0.35 && act != .sleep && !m.ready && !m.pull && !dragging
         goal = goalPoint(); ex = goal.x - pos.x; ey = goal.y - pos.y; err = hypot(ex, ey)
         let fade = min(1, max(0, (3 - sens) / 2.25))   // personality fades out as sensitivity rises, so at full the animal is glued to the pointer exactly as before
         if pers.zigzag > 0, err > 0, !dragging {
@@ -199,13 +199,13 @@ final class Follower {
                 if vs > 60 * Double(k) {
                     let va = atan2(velY, velX), ha2 = atan2(Double(sin(anim.heading)) * 0.62, Double(cos(anim.heading)))
                     let da2 = Double(wrapAngle(Float(ha2 - va)))
-                    if abs(da2) > 1.2 { let lim = (3.0 + 1.4 * pers.turn) * dt, na = va + max(-lim, min(lim, da2)); velX = cos(na) * vs; velY = sin(na) * vs }
+                    if abs(da2) > 1.2 { let lim = (2.1 + 0.8 * pers.turn) * dt, na = va + max(-lim, min(lim, da2)); velX = cos(na) * vs; velY = sin(na) * vs }
                 }
                 pos.x += CGFloat(velX * dt); pos.y += CGFloat(velY * dt); speed = CGFloat(hypot(velX, velY))
             } else { pos.x += ex * f; pos.y += ey * f; speed = err * f / CGFloat(dt) }
             if turningWalk, err < 70 * k {
                 // Step forward along the heading while turning: walking arc.
-                let arc = 26 * Double(k) * sin(min(Double(abs(turnLeft)), .pi / 2)) * pers.gait
+                let arc = 38 * Double(k) * sin(min(Double(abs(turnLeft)), .pi / 2)) * pers.gait
                 let ax = Double(cos(anim.heading)) * arc * dt, ay = Double(sin(anim.heading)) * 0.62 * arc * dt
                 pos.x += CGFloat(ax); pos.y += CGFloat(ay)
                 if var sg2 = softGoal { sg2.x += CGFloat(ax); sg2.y += CGFloat(ay); softGoal = sg2 }
