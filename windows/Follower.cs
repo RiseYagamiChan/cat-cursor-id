@@ -50,7 +50,7 @@ sealed class Follower
     P2? last, trail, downAt, rightDownAt; bool wasDragging;            // trail: dragged behind the pointer like a leash, so the cat faces where it is going
     double velocity, scrollIdle = 9, dirX, runX, runStart, clock, cooldown, nextStretch = 14;
     float wanted = -2.3f; bool dragging, recovering, catchUp, petting; double catchUpT, petUntil;   // catchUp: running back after a dizzy spell or a purr, at normal run speed   // recovering: dizzy from a hard shake, then getting up   // petting: enjoying being stroked, stays put until petUntil
-    readonly List<(double at, double speed)> reversals = new List<(double, double)>();
+    readonly List<(double at, double speed, double amp)> reversals = new List<(double, double)>();
     double mouseSpeed, leashLen, velX, velY; float turnVel;   // heading angular velocity: eases in/out like the original, never constant-rate stiff
     P2? softGoal;   // trail point dragged behind the dot (the original repo's trail, stretched to the chosen distance)
 
@@ -73,7 +73,7 @@ sealed class Follower
         {
             if (dx * dirX < 0)
             {
-                if (Math.Abs(runX) > 14 && clock - runStart < 0.6) reversals.Add((clock, Math.Abs(runX) / Math.Max(0.01, clock - runStart)));
+                if (Math.Abs(runX) > 14 && clock - runStart < 0.6) reversals.Add((clock, Math.Abs(runX) / Math.Max(0.01, clock - runStart), Math.Abs(runX)));
                 runX = 0; runStart = clock;
             }
             if (runX == 0) runStart = clock - dt;
@@ -82,7 +82,7 @@ sealed class Follower
         reversals.RemoveAll(r => clock - r.at > 1.3);
         Act? shake = null;
         bool stroking = petting && act == Act.purr && hypot(m.p.x - pos.x, m.p.y - pos.y) < 180 * k;   // still being stroked nearby: may extend the purr
-        if (reversals.Count >= 5 && (cooldown <= 0 || stroking) && !m.left) { shake = reversals.Average(r => r.speed) > 1100 ? Act.fall : Act.purr; reversals.Clear(); cooldown = shake == Act.purr ? 0 : 3; }
+        if (reversals.Count >= 5 && (cooldown <= 0 || stroking) && !m.left && reversals.Average(r => r.amp) <= 420) { shake = reversals.Average(r => r.speed) > 1100 ? Act.fall : Act.purr; reversals.Clear(); cooldown = shake == Act.purr ? 0 : 3; }   // in-place shake only: wide fast sweeps are a chase (reference loops), never dizzy
 
         // Where to look and stand: paws just behind the pointer.
         P2 to = new P2(m.p.x - pos.x, m.p.y - pos.y); double dist = hypot(to.x, to.y);
@@ -128,11 +128,12 @@ sealed class Follower
             if (td > leashLen && td > 0.001) sg = new P2(m.p.x - tx / td * leashLen, m.p.y - ty / td * leashLen);
             softGoal = sg;
         }
-        else if (!dragging) { softGoal = null; leashLen = 0; velX = 0; velY = 0; } else softGoal = null;
+        else if (!dragging) { softGoal = null; leashLen = 0; if (mouseSpeed <= 420) { velX = 0; velY = 0; } } else softGoal = null;   // keep velocity through a fast flick so full-cat can carve too
         // Goal: paws on the trail point (dot mode) or on the pointer (original).
         double GoalX() { var gg = Rig.ProjectGround(cos(anim.heading) * 33, sin(anim.heading) * 33); return softGoal?.x ?? m.p.x - gg.x * k + (m.pull ? Math.Cos(m.pullAngle) * 26 * k : 0); }
         double GoalY() { var gg = Rig.ProjectGround(cos(anim.heading) * 33, sin(anim.heading) * 33); return softGoal?.y ?? m.p.y - (gg.y * k - 1) + (m.pull ? Math.Sin(m.pullAngle) * 0.62 * 26 * k : 0); }
         double ex = GoalX() - pos.x, ey = GoalY() - pos.y, err = hypot(ex, ey), speed = 0;
+        bool carve = dotMode && dotDistance > 0 || dragging || mouseSpeed > 420 || err > 110 * k;   // fast flick carves loops in every mode, like the reference; calm full-cat still sticks exact
         // Face where the body is going; only once settled face the dot itself
         // (ready/pull keep their poses). This is what stops backwards walking.
         if (act != Act.fall && act != Act.purr)
@@ -144,7 +145,7 @@ sealed class Follower
         }
         // Fast chase: heading must not run ahead of the body's travel
         // direction (reference: body axis follows travel, carving loops).
-        if ((dotMode && dotDistance > 0 || dragging) && hypot(velX, velY) > 200 * k && err > 340 * k && act != Act.fall && act != Act.purr)
+        if (carve && hypot(velX, velY) > 200 * k && err > 180 * k && act != Act.fall && act != Act.purr)
         {
             double gd = Math.Atan2(velY, velX);
             float velHeading = (float)Math.Atan2(Math.Sin(gd) / 0.62, Math.Cos(gd));
@@ -157,7 +158,7 @@ sealed class Follower
         {
             float turn = wrapAngle(wanted - anim.heading);
             // Turn around through the front, so the face stays in view.
-            if (!((dotMode && dotDistance > 0 || dragging) && err > 9 * k) && abs(turn) > 2.2f && sin(wanted) < 0.4f && sin(anim.heading + turn / 2) > 0.1f) turn -= turn > 0 ? 2 * PI : -2 * PI;
+            if (!(carve && err > 9 * k) && abs(turn) > 2.2f && sin(wanted) < 0.4f && sin(anim.heading + turn / 2) > 0.1f) turn -= turn > 0 ? 2 * PI : -2 * PI;
             // Natural cat turn, original repo feel: angular velocity eases
             // in and out (head leads, spine bends via turnRate in Pose,
             // tail lags), walking an arc -- not the stiff constant-rate
@@ -205,7 +206,7 @@ sealed class Follower
                     f = Math.Min(f, maxStep / Math.Max(err, 1));
                 }
             }
-            if (dotMode && dotDistance > 0 || dragging)
+            if (carve)
             {
                 // Continuous velocity with a run-speed cap: the body can never
                 // jump to a swung goal in one frame, however hard the flick.

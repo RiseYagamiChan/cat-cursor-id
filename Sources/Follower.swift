@@ -49,7 +49,7 @@ final class Follower {
     private var velocity = 0.0
     private var wanted: Float = -2.3
     private var downAt: CGPoint?, rightDownAt: CGPoint?, dragging = false, wasDragging = false, recovering = false, catchUp = false, catchUpT = 0.0, petting = false, petUntil = 0.0, scrollIdle: Double = 9   // catchUp: running back after a dizzy spell or a purr, at normal run speed   // petting: enjoying being stroked, stays put until petUntil
-    private var reversals: [(at: Double, speed: Double)] = [], dirX: CGFloat = 0, runX: CGFloat = 0, runStart: Double = 0
+    private var reversals: [(at: Double, speed: Double, amp: Double)] = [], dirX: CGFloat = 0, runX: CGFloat = 0, runStart: Double = 0
     private var clock: Double = 0, cooldown: Double = 0, nextStretch = 14.0
     private(set) var calm: Double = 0
     private var playFrom = 12.0, playFor = 15.0     // calm: no mouse and no keyboard
@@ -73,7 +73,7 @@ final class Follower {
         // Shake: several quick left-right reversals. Speed tells petting from shaking.
         if dx != 0 {
             if dx * dirX < 0 {
-                if abs(runX) > 14, clock - runStart < 0.6 { reversals.append((clock, Double(abs(runX)) / max(0.01, clock - runStart))) }
+                if abs(runX) > 14, clock - runStart < 0.6 { reversals.append((clock, Double(abs(runX)) / max(0.01, clock - runStart), Double(abs(runX)))) }
                 runX = 0; runStart = clock
             }
             if runX == 0 { runStart = clock - dt }
@@ -82,7 +82,7 @@ final class Follower {
         reversals.removeAll { clock - $0.at > 1.3 }
         var shake: Act?
         let stroking = petting && act == .purr && hypot(m.p.x - pos.x, m.p.y - pos.y) < 180 * k   // still being stroked nearby: may extend the purr
-        if reversals.count >= 5, cooldown <= 0 || stroking, !m.left {
+        if reversals.count >= 5, cooldown <= 0 || stroking, !m.left, reversals.map(\.amp).reduce(0, +) / Double(reversals.count) <= 420 {
             let v = reversals.map(\.speed).reduce(0, +) / Double(reversals.count)
             shake = v > 1100 ? .fall : .purr
             reversals.removeAll(); cooldown = shake == .purr ? 0 : 3
@@ -130,18 +130,19 @@ final class Follower {
             let tx = m.p.x - sg.x, ty = m.p.y - sg.y, td = hypot(tx, ty)
             if td > CGFloat(leashLen), td > 0.001 { sg = CGPoint(x: m.p.x - tx / td * CGFloat(leashLen), y: m.p.y - ty / td * CGFloat(leashLen)) }
             softGoal = sg
-        } else if !dragging { softGoal = nil; leashLen = 0; velX = 0; velY = 0 } else { softGoal = nil }
+        } else if !dragging { softGoal = nil; leashLen = 0; if mouseSpeed <= 420 { velX = 0; velY = 0 } } else { softGoal = nil }
         func goalPoint() -> CGPoint { let q = paw(anim.heading); var g = softGoal ?? CGPoint(x: m.p.x - q.x, y: m.p.y - q.y)
             if m.pull { g.x += CGFloat(cos(m.pullAngle) * 26 * Double(k)); g.y += CGFloat(sin(m.pullAngle) * 0.62 * 26 * Double(k)) }; return g }
         var goal = goalPoint()
         var ex = goal.x - pos.x, ey = goal.y - pos.y, err = hypot(ex, ey)
+        let carve = dotMode && dotDistance > 0 || dragging || mouseSpeed > 420 || Double(err) > 110 * Double(k)
         if act != .fall, act != .purr {
             if m.pull, err < 60 * k { wanted = Float(m.pullAngle + .pi) }
             else if err > 9 * k { wanted = atan2(Float(ey) / 0.62, Float(ex)) }
             else if m.ready || dragging || dotMode && dotDistance > 0 { wanted = atan2(Float(to.y) / 0.62, Float(to.x)) }
             else if idle > 0.35, !m.left { wanted = cos(wanted) <= 0 ? -2.35 : -0.8 }
         }
-        if (dotMode && dotDistance > 0 || dragging) && hypot(velX, velY) > 200 * Double(k) && Double(err) > 340 * Double(k) && act != .fall && act != .purr {
+        if carve && hypot(velX, velY) > 200 * Double(k) && Double(err) > 180 * Double(k) && act != .fall && act != .purr {
             let gd = atan2(velY, velX)
             let velHeading = Float(atan2(sin(gd) / 0.62, cos(gd)))
             let ahead = wrapAngle(wanted - velHeading)
@@ -152,7 +153,7 @@ final class Follower {
         if !locked {
             var turn = wrapAngle(wanted - anim.heading)
             // Turn around through the front, so the face stays in view.
-            if !((dotMode && dotDistance > 0 || dragging) && err > 9 * k), abs(turn) > 2.2, sin(wanted) < 0.4, sin(anim.heading + turn / 2) > 0.1 { turn -= turn > 0 ? 2 * .pi : -2 * .pi }
+            if !(carve && err > 9 * k), abs(turn) > 2.2, sin(wanted) < 0.4, sin(anim.heading + turn / 2) > 0.1 { turn -= turn > 0 ? 2 * .pi : -2 * .pi }
             // Reversing is a walking turn through the side (~4.4 rad/s, about
             // a second while stepping the arc below), not a flip on the spot.
             // Idle settling to face the viewer turns the same walking way.
@@ -194,7 +195,7 @@ final class Follower {
                     f = min(f, CGFloat(maxStep) / max(err, 1))
                 }
             }
-            if dotMode && dotDistance > 0 || dragging {
+            if carve {
                 var dvx = Double(ex * f) / dt, dvy = Double(ey * f) / dt
                 // Goal behind it: creep, do not slide backwards.
                 let ha = atan2(Double(sin(anim.heading)) * 0.62, Double(cos(anim.heading)))
