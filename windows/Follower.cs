@@ -13,7 +13,7 @@ struct MouseSample
     public int leftClicks, rightClicks, otherClicks;    // new presses since last frame
     public double scroll;
     public float? volume;                               // set when the volume just changed
-    public bool busy, small, typed;
+    public bool busy, small, typed, ready, pull; public double pullAngle;   // ready: hovering clickable/text; pull: hovering a resize edge, pullAngle = outward from the edge (ground, y up)
 }
 
 /// How each animal moves: its own pace, turning, gait and patience. Written for this app; the
@@ -94,8 +94,10 @@ sealed class Follower
         }
         // Chasing from far (running back after a dizzy spell, pointer still):
         // face the pointer itself, not its last movement or the idle diagonal.
-        if (catchUp || dist > 48 * k) wanted = (float)Math.Atan2(to.y / 0.62, to.x);
+        if ((catchUp || dist > 48 * k) && !(m.pull && dist < 140 * k)) wanted = (float)Math.Atan2(to.y / 0.62, to.x);
         // Settle facing the viewer, so the body never hides what the pointer is on for long.
+        else if (m.pull && act != Act.fall && act != Act.purr) wanted = (float)(m.pullAngle + Math.PI);   // pulling the edge: paws grip it, body leans away
+        else if (m.ready && act != Act.fall && act != Act.purr) wanted = (float)Math.Atan2(to.y / 0.62, to.x);   // ready to push: face the clickable thing
         else if (dotMode && dotDistance > 0 && act != Act.fall && act != Act.purr) wanted = (float)Math.Atan2(to.y / 0.62, to.x);   // settled behind the dot: keep facing it
         else if (idle > 0.35 && !m.left && act != Act.fall && act != Act.purr) wanted = cos(wanted) <= 0 ? -2.35f : -0.8f;
         bool locked = (act == Act.fall || act == Act.purr) && (!anim.finished || petting);
@@ -134,6 +136,7 @@ sealed class Follower
             goalX = softGoal.Value.x; goalY = softGoal.Value.y;
         }
         else { softGoal = null; leash = 0; }
+        if (m.pull) { goalX += Math.Cos(m.pullAngle) * 26 * k; goalY += Math.Sin(m.pullAngle) * 0.62 * 26 * k; }   // body outside the edge it pulls
         double ex = goalX - pos.x, ey = goalY - pos.y, err = hypot(ex, ey), speed = 0;
         double fade = Math.Max(0, Math.Min(1, (3 - sens) / 2.25));   // personality fades out as sensitivity rises, so at full the animal is glued to the pointer exactly as before
         if (pers.zigzag > 0 && err > 0)
@@ -192,6 +195,8 @@ sealed class Follower
         else if (m.rightClicks > 0) Hit(Act.rightPaw);
         else if (m.otherClicks > 0) Hit(Act.bothPaws);
         else if (dragging) anim.play(Act.drag);
+        else if (m.pull && !moving) anim.play(Act.drag);   // menarik pinggir: held pull pose, oriented to the edge
+        else if (m.ready && !moving) anim.play(Act.drag);   // siap mendorong: same held push pose as left-click hold, while hovering clickable/text
         else if (m.volume is float v)
         {
             anim.loudness = v; bool again = act == Act.meow; Hit(Act.meow);
@@ -215,7 +220,7 @@ sealed class Follower
         else if (idle > pers.sitAfter) { if (idle > nextStretch) { nextStretch = idle + random(14, 24) * pers.stretch; anim.play(Act.stretch, true); } else anim.play(Act.sit); }
         else anim.play(Act.idle);
 
-        anim.gait = (float)(pers.gait * (anim.act == Act.run ? Math.Min(3.4, Math.Max(2, unit / 120)) : Math.Min(2.6, Math.Max(1.1, unit / 55))));
+        anim.gait = (m.ready || m.pull) && anim.act == Act.drag && !dragging ? 0.12f : (float)(pers.gait * (anim.act == Act.run ? Math.Min(3.4, Math.Max(2, unit / 120)) : Math.Min(2.6, Math.Max(1.1, unit / 55))));   // ready-push holds still, breathing only
         if (m.scroll != 0) anim.rollSpeed = clamp((float)Math.Abs(m.scroll) * 1.1f + 4, 4, 16) * (m.scroll > 0 ? -1 : 1);
         anim.step((float)dt);
     }

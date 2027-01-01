@@ -61,7 +61,11 @@ sealed class Overlay
     /// so the normal arrow returns there whatever mode was chosen; the chosen
     /// mode is re-applied as soon as the shell surface closes.
     public static string PointerWant(bool hideArrow, bool showDot, bool typing, bool away, bool scripted, bool shell, double scale) =>
-        scripted || away || shell ? "own" : hideArrow ? "none" + scale : showDot ? (typing ? "none" : "dot") + scale : "own";
+        PointerWant(hideArrow, showDot, false, typing, away, scripted, shell, scale);
+    /// full: replace hand/I-beam/etc too; the animal's ready-push pose is the
+    /// indicator instead. Shell (Start/Search) still wins: normal arrow there.
+    public static string PointerWant(bool hideArrow, bool showDot, bool full, bool typing, bool away, bool scripted, bool shell, double scale) =>
+        scripted || away || shell ? "own" : hideArrow ? "none" + (full ? "full" : "") + scale : showDot ? (typing ? "none" : "dot") + (full ? "full" : "") + scale : "own";
     readonly Model model; Thread thread; volatile bool stop;
     readonly ConcurrentQueue<Action> todo = new ConcurrentQueue<Action>();
     public Follower follower; public Yarn yarn;
@@ -90,7 +94,7 @@ sealed class Overlay
             yarn = new Yarn(); follower = new Follower();
             Native.GetCursorPos(out var at); double S = Native.Scale(at), before = 0, slow = 1, raise = 0, fade = 1, scripted = 0;
             follower.jump(new P2(at.x / S + 60, -at.y / S + 30)); win.Canvas(8, 8).Clear(); win.Present(at.x, at.y, 0); win.Show(true);
-            float? volume = SystemVolume.Read(), said = null; bool busy = false, menu = false, typing = false, away = false, shell = false, swapped = false, deaf = false; uint lastInput = 0; string pointer = "";
+            float? volume = SystemVolume.Read(), said = null; bool busy = false, ready = false, pull = false, menu = false; double pullAngle = 0; typing = false, away = false, shell = false, swapped = false, deaf = false; uint lastInput = 0; string pointer = "";
             var clock = System.Diagnostics.Stopwatch.StartNew();
             while (!stop)
             {
@@ -105,7 +109,7 @@ sealed class Overlay
                     slow = 0; swapped = Native.GetSystemMetrics(23) != 0;
                     double s2 = Native.Scale(at); if (s2 != S) { follower.jump(new P2(follower.pos.x * S / s2, follower.pos.y * S / s2)); S = s2; }     // moved to a screen with another zoom level
                     var v = SystemVolume.Read(); if (v is float a && volume is float b && Math.Abs(a - b) > 0.004f) said = a; volume = v;
-                    busy = known && (ci.cursor == SystemPointer.Starting || ci.cursor == SystemPointer.Wait);
+                    uint kind = known ? SystemPointer.Kind(ci.cursor) : 0; busy = SystemPointer.IsBusyKind(kind); ready = model.set.fullPointer && !shell && SystemPointer.IsReadyKind(kind); pull = model.set.fullPointer && !shell && SystemPointer.IsResizeKind(kind); if (pull) pullAngle = SystemPointer.EdgePullAngle(at, kind);
                     var gt = new Native.GUITHREAD { size = System.Runtime.InteropServices.Marshal.SizeOf(typeof(Native.GUITHREAD)) };
                     menu = Native.GetGUIThreadInfo(0, ref gt) && (gt.flags & 0x14) != 0;
                     away = script == null && Native.SHQueryUserNotificationState(out int q) == 0 && q == 3;       // a full-screen game
@@ -120,7 +124,7 @@ sealed class Overlay
                 if (script != null) { scripted += dt; if (!(script(scripted) is MouseSample x)) { done?.Invoke(); return; } m = x; }
                 else
                 {
-                    m = new MouseSample { p = new P2(at.x / S, -at.y / S), left = Down(swapped ? 2 : 1), right = Down(swapped ? 1 : 2), other = Down(4), leftClicks = swapped ? ears.right : ears.left, rightClicks = swapped ? ears.left : ears.right, otherClicks = ears.other, scroll = ears.scroll, volume = said, busy = busy, small = menu, typed = typed };
+                    m = new MouseSample { p = new P2(at.x / S, -at.y / S), left = Down(swapped ? 2 : 1), right = Down(swapped ? 1 : 2), other = Down(4), leftClicks = swapped ? ears.right : ears.left, rightClicks = swapped ? ears.left : ears.right, otherClicks = ears.other, scroll = ears.scroll, volume = said, busy = busy, small = menu, typed = typed, ready = ready && !typing, pull = pull && !typing, pullAngle = pullAngle };
                     said = null;
                 }
                 if (typed && !deaf && model.set.hideTyping && follower.idle > 0.3) typing = true;
@@ -132,8 +136,14 @@ sealed class Overlay
                 if (follower.idle < 0.05 || deaf || follower.calm > 30 && follower.anim.act == Act.play) typing = false;     // long over: come back and play
 
                 // Asked again now and then, because Windows reloads its pointers when the theme changes.
-                string want = PointerWant(model.set.hidePointer, model.set.showDot, typing, away, script != null, shell, S);
-                if (want != pointer || raise > 2) { if (want == "own") SystemPointer.Restore(); else SystemPointer.Replace(want.StartsWith("dot"), S); pointer = want; }
+                string want = PointerWant(model.set.hidePointer, model.set.showDot, model.set.fullPointer, typing, away, script != null, shell, S);
+                if (want != pointer || raise > 2)
+                {
+                    if (want == "own") SystemPointer.Restore();
+                    else { if (pointer.Contains("full") && !want.Contains("full")) SystemPointer.Restore();   // full off: bring hand/I-beam back before re-applying the plain mode
+                           SystemPointer.Replace(want.StartsWith("dot"), S, want.Contains("full")); }
+                    pointer = want;
+                }
                 if (raise > 2) raise = 0;
 
                 fade += ((typing || away ? 0 : 1) - fade) * (1 - Math.Exp(-10 * dt));

@@ -47,6 +47,8 @@ static class Native
     [DllImport("user32.dll")] public static extern bool GetLastInputInfo(ref LASTINPUT l);
     [DllImport("user32.dll")] public static extern bool GetGUIThreadInfo(uint thread, ref GUITHREAD g);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT p);
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder name, int max);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern bool QueryFullProcessImageName(IntPtr process, int flags, StringBuilder name, ref int size);
@@ -144,22 +146,58 @@ static class ShellUi
     }
 }
 
-/// Swaps Windows' arrow for a dot (or for nothing). Text, hand and resize pointers carry meaning, so those stay as they are.
+/// Swaps Windows' arrow for a dot (or for nothing). By default text, hand and
+/// resize pointers carry meaning and stay as they are; the optional full-pointer
+/// setting replaces every system shape too, and the animal shows the meaning.
 static class SystemPointer
 {
     static readonly uint[] Ids = { 32512, 32650 };      // the arrow, and the arrow with a spinner
+    // Every standard shape: arrow, I-beam, wait, cross, up, size variants,
+    // no, hand, app-starting, help, pin, person.
+    static readonly uint[] AllIds = { 32512, 32513, 32514, 32515, 32516, 32640, 32641, 32642, 32643, 32644, 32645, 32646, 32648, 32649, 32650, 32651, 32671, 32672 };
     public static readonly IntPtr Arrow = Native.LoadCursor(IntPtr.Zero, (IntPtr)32512), Starting = Native.LoadCursor(IntPtr.Zero, (IntPtr)32650), Wait = Native.LoadCursor(IntPtr.Zero, (IntPtr)32514);
     static readonly object gate = new object(); static bool changed;
+    static readonly System.Collections.Generic.Dictionary<IntPtr, uint> kinds = new System.Collections.Generic.Dictionary<IntPtr, uint>();
 
-    public static void Replace(bool dot, double scale)
+    public static void Replace(bool dot, double scale) => Replace(dot, scale, false);
+    public static void Replace(bool dot, double scale, bool full)
     {
         lock (gate)
         {
-            foreach (var id in Ids) { var c = Make(dot, scale); if (c != IntPtr.Zero && !Native.SetSystemCursor(c, id)) Native.DestroyIcon(c); }    // Windows takes over the cursor it is given
-            changed = true;
+            foreach (var id in full ? AllIds : Ids) { var c = Make(dot, scale); if (c != IntPtr.Zero && !Native.SetSystemCursor(c, id)) Native.DestroyIcon(c); }    // Windows takes over the cursor it is given
+            changed = true; RefreshKinds();
         }
     }
-    public static void Restore(bool force = false) { lock (gate) { if (!changed && !force) return; Native.SystemParametersInfo(0x57, 0, IntPtr.Zero, 0); changed = false; } }   // reload the user's own set
+    /// Which standard shape Windows is showing, even after full replacement:
+    /// each replaced resource keeps its own handle, distinct per shape, so the
+    /// current handle still tells hand (32649) from I-beam (32513). Custom app
+    /// cursors match nothing and return 0. Call after replace/restore.
+    public static void RefreshKinds()
+    {
+        lock (gate) { kinds.Clear(); foreach (var id in AllIds) { var h = Native.LoadCursor(IntPtr.Zero, (IntPtr)id); if (h != IntPtr.Zero && !kinds.ContainsKey(h)) kinds[h] = id; } }
+    }
+    public static uint Kind(IntPtr cursor) { lock (gate) { if (kinds.Count == 0) RefreshKinds(); return kinds.TryGetValue(cursor, out var id) ? id : 0; } }
+    public static bool IsReadyKind(uint id) => id == 32649 || id == 32513;   // hand over a link/button, I-beam over text
+    public static bool IsBusyKind(uint id) => id == 32514 || id == 32650;    // wait, app-starting (existing loading cue)
+    public static bool IsResizeKind(uint id) => id >= 32640 && id <= 32646 && id != 32641;   // size variants + size-all
+    /// Outward direction from the window edge under the pointer, ground angle
+    /// (y up): right edge 0, top pi/2, left pi, bottom -pi/2, corners diagonal.
+    /// The animal grips that edge and leans/pulls outward, never stretching.
+    public static double EdgePullAngle(Native.POINT at, uint kind)
+    {
+        var h = Native.WindowFromPoint(at); if (h == IntPtr.Zero || !Native.GetWindowRect(h, out var r)) return 0;
+        double dl = at.x - r.l, dr = r.r - at.x, dt = at.y - r.t, db = r.b - at.y;
+        double sx = dl < dr ? -1 : 1, sy = dt < db ? 1 : -1;   // nearest side; screen top = ground +y
+        switch (kind)
+        {
+            case 32644: return sx > 0 ? 0 : Math.PI;                       // size WE
+            case 32645: return sy > 0 ? Math.PI / 2 : -Math.PI / 2;        // size NS
+            case 32642: return Math.Atan2(sy, sx);                          // size NWSE: nearest corner
+            case 32643: return Math.Atan2(sy, sx);                          // size NESW: nearest corner
+            default: return Math.Min(dl, dr) < Math.Min(dt, db) ? (sx > 0 ? 0 : Math.PI) : (sy > 0 ? Math.PI / 2 : -Math.PI / 2);
+        }
+    }
+    public static void Restore(bool force = false) { lock (gate) { if (!changed && !force) return; Native.SystemParametersInfo(0x57, 0, IntPtr.Zero, 0); changed = false; RefreshKinds(); } }   // reload the user's own set
 
     static IntPtr Make(bool dot, double scale)
     {

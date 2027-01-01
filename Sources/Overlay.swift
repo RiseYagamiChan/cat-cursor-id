@@ -64,7 +64,7 @@ final class Overlay: NSObject {
     private var link: CADisplayLink?, before: CFTimeInterval = 0, slow: Double = 0, tick = 0
     private var counts: [UInt32] = [0, 0, 0], keys: UInt32 = 0, typingHidden = false, fade: CGFloat = 1
     private var scroll: CGFloat = 0, monitors: [Any] = [], volume: Float?, volumeEvent: Float?, busyUntil: CFTimeInterval = 0, menuOpen = false, observers: [NSObjectProtocol] = []
-    private var arrowSig = "", glyphSig = ""
+    private var arrowSig = "", glyphSig = "", readyHover = false, pullHover = false, pullAngle = 0.0
     let yarn = Yarn(), power = PowerLayer()
     /// Self-test only: replaces the real mouse.
     var script: ((Double) -> MouseSample?)?
@@ -121,7 +121,7 @@ final class Overlay: NSObject {
         let c = readCounts()
         m.leftClicks = Int(c[0] &- counts[0]); m.rightClicks = Int(c[1] &- counts[1]); m.otherClicks = Int(c[2] &- counts[2]); counts = c
         m.scroll = scroll; scroll = 0; m.volume = volumeEvent; volumeEvent = nil
-        m.busy = CACurrentMediaTime() < busyUntil; m.small = menuOpen
+        m.busy = CACurrentMediaTime() < busyUntil; m.small = menuOpen; m.ready = (model?.fullPointer ?? false) && readyHover && !typingHidden; m.pull = (model?.fullPointer ?? false) && pullHover && !typingHidden; m.pullAngle = pullAngle
         m.typed = CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown) != keys
         return m
     }
@@ -131,7 +131,15 @@ final class Overlay: NSObject {
         if let v = SystemVolume.read() { if let o = volume, abs(o - v) > 0.004 { volumeEvent = v }; volume = v }
         let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
         menuOpen = list.contains { ($0[kCGWindowLayer as String] as? Int) == 101 }
-        // Only the arrow is replaced. Text, hand and resize pointers carry meaning, so show those as they are.
+        // Full-pointer: the system cursor is already hidden in dot/animal mode;
+        // classify hand/I-beam so the animal can show the ready-push pose.
+        if let c = NSCursor.currentSystem {
+            let sig = Self.signature(c)
+            readyHover = sig == Self.signature(NSCursor.pointingHand) || sig == Self.signature(NSCursor.iBeam)
+            // Resize shapes: animal pulls the edge, oriented outward, no stretch.
+            let pulls: [(NSCursor, Double)] = [(.resizeRight, 0), (.resizeLeft, .pi), (.resizeUp, .pi / 2), (.resizeDown, -.pi / 2), (.resizeLeftRight, 0), (.resizeUpDown, .pi / 2)]
+            if let hit = pulls.first(where: { sig == Self.signature($0.0) }) { pullHover = true; pullAngle = hit.1 } else { pullHover = false }
+        } else { readyHover = false; pullHover = false }
         if false, let c = NSCursor.currentSystem {   // dot retired while the arrow is hidden
             let sig = Self.signature(c)
             if sig != glyphSig {

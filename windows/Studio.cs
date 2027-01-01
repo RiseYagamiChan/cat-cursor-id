@@ -377,6 +377,7 @@ sealed class Studio : Window
         Check(L("cursor.hideArrow"), () => c.hidePointer, v => { c.hidePointer = v; if (v) { c.showDot = false; dot.IsChecked = false; dot.Redraw(); } dot.IsEnabled = !v; if (dist != null) dist.IsEnabled = !v && c.showDot; model.SaveSoon(); });
         dot = Check(L("cursor.dot"), () => c.showDot && !c.hidePointer, v => { c.showDot = v && !c.hidePointer; if (dist != null) dist.IsEnabled = c.showDot; model.SaveSoon(); }); dot.IsEnabled = !c.hidePointer;
         dist = Level(L("cursor.dotDistance"), "size", 0, 140, () => c.dotDistance, v => c.dotDistance = v); dist.IsEnabled = c.showDot && !c.hidePointer;
+        var full = Check(L("cursor.fullPointer"), () => c.fullPointer, v => { c.fullPointer = v; model.SaveSoon(); }); full.IsEnabled = c.hidePointer || c.showDot;
         Check(L("cursor.typing"), () => c.hideTyping, v => { c.hideTyping = v; model.SaveSoon(); }); Check(L("cursor.naps"), () => c.naps, v => { c.naps = v; model.SaveSoon(); }); Line();
         Check(L("cursor.sounds"), () => c.sounds, v => { c.sounds = v; vol.IsEnabled = v; model.SaveSoon(); model.Sound(Act.meow); });
         vol = Level(L("cursor.volume"), "volume", 0.05, 1, () => c.soundVolume, v => { c.soundVolume = v; model.Sound(Act.meow); }); vol.IsEnabled = c.sounds; Line();

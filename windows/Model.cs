@@ -39,7 +39,7 @@ static class Store
 sealed class Settings
 {
     public string selected = "midnight", language = "", look = "yarn", toy = "yarn";       // no language follows the computer
-    public bool enabled = true, autoUpdate = true, hidePointer = true, showDot = true, hideTyping = true, naps = true, sounds = true;
+    public bool enabled = true, autoUpdate = true, hidePointer = true, showDot = true, fullPointer = false, hideTyping = true, naps = true, sounds = true;
     public double size = 72, opacity = 1, soundVolume = 0.5, sensitivity = 1, dotDistance = 72;
 }
 

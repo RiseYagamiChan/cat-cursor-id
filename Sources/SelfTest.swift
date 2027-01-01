@@ -148,6 +148,13 @@ enum SelfTest {
         check("pointer mode: animal is the whole mouse", Overlay.pointerMode(hideArrow: true, showDot: false, typing: false) == "none")
         check("pointer mode: arrow becomes a small dot to chase", Overlay.pointerMode(hideArrow: false, showDot: true, typing: false) == "dot")
         check("pointer mode: dot rests while typing", Overlay.pointerMode(hideArrow: false, showDot: true, typing: true) == "none")
+        f = fresh(); check("ready hover holds the push pose", run(0.5, f) { _, _ in var m = at(500, 500); m.ready = true; return m }.contains(.drag))
+        f = fresh(); _ = run(0.5, f) { _, _ in var m = at(500, 500); m.ready = true; return m }
+        check("ready pose holds still", f.anim.act == .drag && f.anim.gait < 0.2, "\(f.anim.act) gait \(f.anim.gait)")
+        _ = run(0.6, f) { _, _ in at(500, 500) }; check("ready pose ends when hover ends", f.anim.act == .idle, "\(f.anim.act)")
+        f = fresh(); _ = run(0.8, f) { _, _ in var m = at(500, 500); m.pull = true; m.pullAngle = 0; return m }
+        check("resize hover pulls the edge, body outside it", f.anim.act == .drag && abs(wrapAngle(f.anim.heading - .pi)) < 0.35 && f.pos.x > 500, "\(f.anim.act) heading \(f.anim.heading) x \(f.pos.x)")
+        _ = run(0.6, f) { _, _ in at(500, 500) }; check("pull pose ends when hover ends", f.anim.act == .idle, "\(f.anim.act)")
         check("pointer mode: normal arrow stays", Overlay.pointerMode(hideArrow: false, showDot: false, typing: false) == "own")
         if ProcessInfo.processInfo.environment["CATCURSOR_DIR"] != nil {
             let q = Model(), was = (q.sounds, q.soundVolume); q.sounds = false; q.soundVolume = 0.3

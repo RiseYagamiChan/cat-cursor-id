@@ -149,6 +149,19 @@ static class SelfTest
         Check("pointer mode: Start gets the arrow back while typing", Overlay.PointerWant(false, true, true, false, false, true, 1) == "own");
         Check("shell hosts recognised", ShellUi.IsShellProcess("StartMenuExperienceHost.exe") && ShellUi.IsShellProcess("SearchHost") && ShellUi.IsShellProcess("searchui.exe") && ShellUi.IsShellProcess("ShellExperienceHost.exe"));
         Check("shell classes recognised", ShellUi.IsShellClass("Shell_TrayWnd") && ShellUi.IsShellClass("Shell_SecondaryTrayWnd") && ShellUi.IsShellClass("NotifyIconOverflowWindow"));
+        Check("pointer mode: full dot replaces every shape", Overlay.PointerWant(false, true, true, false, false, false, false, 1) == "dotfull1");
+        Check("pointer mode: full animal replaces every shape", Overlay.PointerWant(true, false, true, false, false, false, false, 1) == "nonefull1");
+        Check("pointer mode: full still gives Start its arrow", Overlay.PointerWant(false, true, true, false, false, false, true, 1) == "own");
+        Check("pointer mode: full typing rests the dot", Overlay.PointerWant(false, true, true, true, false, false, false, 1) == "nonefull1");
+        Check("hand and I-beam are the ready kinds", SystemPointer.IsReadyKind(32649) && SystemPointer.IsReadyKind(32513) && !SystemPointer.IsReadyKind(32512) && !SystemPointer.IsReadyKind(32644));
+        Check("wait kinds keep the loading cue", SystemPointer.IsBusyKind(32514) && SystemPointer.IsBusyKind(32650) && !SystemPointer.IsBusyKind(32649));
+        Check("ready hover holds the push pose", Does(0.5, Act.drag, (i, b) => b.m.ready = true));
+        f = Fresh(); Go(0.5, f, (t, i) => { var m = At(500, 500); m.ready = true; return m; }); Check("ready pose faces the pointer and holds still", f.anim.act == Act.drag && f.anim.gait < 0.2f, f.anim.act + " gait " + f.anim.gait);
+        Go(0.6, f, (t, i) => At(500, 500)); Check("resize kinds recognised", SystemPointer.IsResizeKind(32642) && SystemPointer.IsResizeKind(32644) && SystemPointer.IsResizeKind(32645) && !SystemPointer.IsResizeKind(32649) && !SystemPointer.IsResizeKind(32513));
+        f = Fresh(); Go(0.8, f, (t, i) => { var m = At(500, 500); m.pull = true; m.pullAngle = 0; return m; });
+        Check("resize hover pulls the edge, body outside it", f.anim.act == Act.drag && M.abs(M.wrapAngle(f.anim.heading - M.PI)) < 0.35f && f.pos.x > 500, f.anim.act + " heading " + f.anim.heading + " x " + f.pos.x);
+        Go(0.6, f, (t, i) => At(500, 500)); Check("pull pose ends when hover ends", f.anim.act == Act.idle, f.anim.act);
+        Check("ready pose ends when hover ends", f.anim.act == Act.idle, f.anim.act);
         Check("ordinary programs are not shell", !ShellUi.IsShellProcess("chrome.exe") && !ShellUi.IsShellProcess("explorer.exe") && !ShellUi.IsShellClass("CabinetWClass") && !ShellUi.IsShellProcess(null) && !ShellUi.IsShellClass(""));
         File.WriteAllText(path, log.ToString()); return ok;
     }

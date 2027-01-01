@@ -7,7 +7,8 @@ struct MouseSample {
     var leftClicks = 0, rightClicks = 0, otherClicks = 0  // new presses since last frame
     var scroll: CGFloat = 0
     var volume: Float? = nil                              // set when the volume just changed
-    var busy = false, small = false, typed = false
+    var busy = false, small = false, typed = false, ready = false, pull = false   // ready: hovering clickable/text; pull: resize edge
+    var pullAngle = 0.0   // outward from the edge, ground angle y up
 }
 
 /// How each animal moves: its own pace, turning, gait and patience. Written for this app; the
@@ -99,8 +100,12 @@ final class Follower {
         }
         // Chasing from far (running back after a dizzy spell, pointer still):
         // face the pointer itself, not its last movement or the idle diagonal.
-        if catchUp || dist > 48 * k { wanted = atan2(Float(to.y) / 0.62, Float(to.x)) }
-        else if dotMode, dotDistance > 0, act != .fall, act != .purr {
+        if (catchUp || dist > 48 * k) && !(m.pull && dist < 140 * k) { wanted = atan2(Float(to.y) / 0.62, Float(to.x)) }
+        else if m.pull, act != .fall, act != .purr {
+            wanted = Float(m.pullAngle + .pi)   // pulling the edge: paws grip it, body leans away
+        } else if m.ready, act != .fall, act != .purr {
+            wanted = atan2(Float(to.y) / 0.62, Float(to.x))   // ready to push: face the clickable thing
+        } else if dotMode, dotDistance > 0, act != .fall, act != .purr {
             wanted = atan2(Float(to.y) / 0.62, Float(to.x))   // settled behind the dot: keep facing it
         } else if idle > 0.35, !m.left, act != .fall, act != .purr {
             // Settle facing the viewer, so the body never hides what the pointer is on for long.
@@ -136,6 +141,7 @@ final class Follower {
             if let sg = softGoal { let gl = CGFloat(1 - exp(-(5 + 9 * sens) * dt)); softGoal = CGPoint(x: sg.x + (goal.x - sg.x) * gl, y: sg.y + (goal.y - sg.y) * gl) } else { softGoal = goal }
             goal = softGoal!
         } else { softGoal = nil; leash = 0 }
+        if m.pull { goal.x += CGFloat(cos(m.pullAngle) * 26 * Double(k)); goal.y += CGFloat(sin(m.pullAngle) * 0.62 * 26 * Double(k)) }   // body outside the edge it pulls
         var ex = goal.x - pos.x, ey = goal.y - pos.y, err = hypot(ex, ey)
         let fade = min(1, max(0, (3 - sens) / 2.25))   // personality fades out as sensitivity rises, so at full the animal is glued to the pointer exactly as before
         if pers.zigzag > 0, err > 0 {
@@ -189,6 +195,8 @@ final class Follower {
         else if m.rightClicks > 0 { anim.play(.rightPaw, restart: true); cue = .rightPaw }
         else if m.otherClicks > 0 { anim.play(.bothPaws, restart: true); cue = .bothPaws }
         else if dragging { anim.play(.drag) }
+        else if m.pull, !moving { anim.play(.drag) }   // menarik pinggir: held pull pose, oriented to the edge
+        else if m.ready, !moving { anim.play(.drag) }   // siap mendorong: held push pose while hovering clickable/text
         else if let v = m.volume {
             anim.loudness = v
             let again = act == .meow
@@ -211,7 +219,7 @@ final class Follower {
         else if idle > pers.sitAfter { if idle > nextStretch { nextStretch = idle + .random(in: 14...24) * pers.stretch; anim.play(.stretch, restart: true) } else { anim.play(.sit) } }
         else { anim.play(.idle) }
 
-        anim.gait = Float(pers.gait) * (anim.act == .run ? Float(min(3.4, max(2, unit / 120))) : Float(min(2.6, max(1.1, unit / 55))))
+        anim.gait = (m.ready || m.pull) && anim.act == .drag && !dragging ? 0.12 : Float(pers.gait) * (anim.act == .run ? Float(min(3.4, max(2, unit / 120))) : Float(min(2.6, max(1.1, unit / 55))))
         if m.scroll != 0 { anim.rollSpeed = max(4, min(16, Float(abs(m.scroll)) * 1.1 + 4)) * (m.scroll > 0 ? -1 : 1) }
         anim.step(Float(dt))
     }
