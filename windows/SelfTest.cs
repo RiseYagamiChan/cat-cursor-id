@@ -113,6 +113,12 @@ static class SelfTest
         b1.Save(); Lang.Use("en"); var again = new Model(); Check("the language is remembered", again.set.language == nl.id && Lang.Now.id == nl.id); Lang.Remove(nl); again.Speak(""); Check("a language can be removed", Lang.All.Count == had - 1 && Lang.Now.file == null); again.Speak("en"); again.Save();
         b1.AtLogin = true; bool on = b1.AtLogin; b1.AtLogin = false; Check("opens at sign-in, and can be turned off", on && !b1.AtLogin);
         Check("update tags read as versions", Updater.Parse("v1.4.3-id").ToString(3) == "1.4.3" && Updater.Parse("nonsense") == null && Updater.Newer("v99.0.0") && !Updater.Newer("v0.0.1"));
+        // Pointer modes: animal full (no dot), small dot to chase, normal arrow.
+        Check("pointer mode: animal is the whole mouse", Overlay.PointerWant(true, false, false, false, false, 1) == "none1");
+        Check("pointer mode: arrow becomes a small dot to chase", Overlay.PointerWant(false, true, false, false, false, 1) == "dot1");
+        Check("pointer mode: dot rests while typing", Overlay.PointerWant(false, true, true, false, false, 1) == "none1");
+        Check("pointer mode: normal arrow stays", Overlay.PointerWant(false, false, false, false, false, 1) == "own");
+        Check("pointer mode: full-screen gets its arrow back", Overlay.PointerWant(false, true, false, true, false, 1) == "own");
         File.WriteAllText(path, log.ToString()); return ok;
     }
     sealed class Box { public MouseSample m; }
@@ -152,7 +158,9 @@ static class SelfTest
         Send(0, 0, 0, 0x8); Send(0, 0, 0, 0x10); Thread.Sleep(600); Check("hears a right click", Saw(Act.rightPaw));
         for (int i = 0; i < 6; i++) { Send(0, 0, -120, 0x800); Thread.Sleep(60); } Thread.Sleep(300); Check("hears scrolling", Saw(Act.roll));
         o.ToggleYarn(); Thread.Sleep(500); Check("throws the yarn", o.HasYarn && o.failed == null); Shot(Path.Combine(dir, "yarn.png")); o.ToggleYarn(); Thread.Sleep(300); Check("puts the yarn away", !o.HasYarn);
-        model.set.hidePointer = false; Thread.Sleep(500); Check("shows the arrow when asked", SystemPointer.Fingerprint() == arrow); model.set.hidePointer = true; Thread.Sleep(500);
+        model.set.hidePointer = false; Thread.Sleep(500); Check("shows the arrow when asked", SystemPointer.Fingerprint() == arrow);
+        model.set.showDot = true; Thread.Sleep(500); long dot = SystemPointer.Fingerprint(); Check("the arrow becomes a small dot to chase", dot != arrow && dot != hidden);
+        model.set.showDot = false; Thread.Sleep(500); Check("dot off gives the arrow back", SystemPointer.Fingerprint() == arrow); model.set.hidePointer = true; Thread.Sleep(500);
         // Typing hides everything, but clicks in an administrator program must not be mistaken for typing.
         void Key() { foreach (int up in new[] { 0, 2 }) Native.SendInput(1, new[] { new Native.MOUSEINPUT { type = (IntPtr)1, dx = 0x10, dy = up } }, System.Runtime.InteropServices.Marshal.SizeOf(typeof(Native.MOUSEINPUT))); }
         bool Soon(Func<bool> f) => SpinWait.SpinUntil(() => { Thread.Sleep(30); return f(); }, 3000);

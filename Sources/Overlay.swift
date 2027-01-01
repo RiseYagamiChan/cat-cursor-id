@@ -50,6 +50,12 @@ func overlayWindow(_ size: CGSize, level: Int) -> NSWindow {
 }
 
 final class Overlay: NSObject {
+    /// The three pointer modes: the animal is the whole mouse (no dot), the
+    /// arrow becomes a small dot the animal chases (the original repo's dot,
+    /// following the pointer the whole time), or the normal arrow stays.
+    static func pointerMode(hideArrow: Bool, showDot: Bool, typing: Bool) -> String {
+        hideArrow ? "none" : showDot ? (typing ? "none" : "dot") : "own"
+    }
     let follower = Follower()
     private let cat = CatView(frame: .zero)
     private let win = overlayWindow(CGSize(width: 100, height: 100), level: 2001)
@@ -150,7 +156,8 @@ final class Overlay: NSObject {
         var m: MouseSample
         if let s = script { scriptT += dt; guard let x = s(scriptT) else { NSApp.terminate(nil); return }; m = x } else { m = sample() }
 
-        if model.hidePointer, script == nil { if tick % 6 == 0 { SystemPointer.hide() } } else { SystemPointer.show() }
+        let pointerMode = Self.pointerMode(hideArrow: model.hidePointer, showDot: model.showDot, typing: typingHidden)
+        if pointerMode != "own", script == nil { if tick % 6 == 0 { SystemPointer.hide() } } else { SystemPointer.show() }
         let k = CGFloat(model.size) / 100
         follower.size = k; follower.sensitivity = model.sensitivity; follower.allowSleep = model.naps; follower.toy = model.toy; follower.animal = model.current.animal
         let wasP = follower.pos
@@ -175,8 +182,7 @@ final class Overlay: NSObject {
         cat.render(follower.anim, model.current)
         power.step(dt, model.current, follower, k: q, alpha: win.alphaValue)
 
-        let showDot = false   // hiding the arrow hides the dot too: the cat is the whole pointer
-        dotWin.alphaValue = showDot ? 1 : 0
+        dotWin.alphaValue = pointerMode == "dot" && script == nil ? 1 : 0   // the dot rides the pointer, the animal chases it
         dotWin.setFrameOrigin(CGPoint(x: m.p.x - 48, y: m.p.y - 48))
         yarn.step(dt, pointer: m.p, held: m.left, catDrag: false)
 
