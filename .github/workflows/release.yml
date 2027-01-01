@@ -30,31 +30,32 @@ jobs:
           if (Test-Path "out/Meow Cursor.exe.config") { $files += "out/Meow Cursor.exe.config" }
           Compress-Archive -Path $files -DestinationPath ../Meow-Cursor-Windows.zip -Force
           Get-Item ../Meow-Cursor-Windows.zip | Format-Table Name, Length
-      - name: Publish release v1.6.0-id
+      - name: Publish release v1.6.1-id
         working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $notes = @"
-          Meow Cursor v1.6.0-id — Windows (Bahasa Indonesia)
+          Meow Cursor v1.6.1-id — Windows (Bahasa Indonesia)
 
-          - Anjing, beruang, dan rubah sekarang punya kepribadian gerak sendiri: anjing lebih cepat dan semangat, beruang santai dan lebih cepat tidur, rubah lincah dan berbelok-belok saat berlari
-          - Kucing, kelinci, dan gambar tetap memakai gerak aslinya
-          - Kepribadian makin memudar saat sensitivitas dinaikkan, jadi di sensitivitas penuh hewan tetap nempel tepat ke mouse tanpa delay
-          - Auto update: aplikasi memeriksa release GitHub sendiri, tinggal klik Ya untuk download dan restart (bisa dimatikan di pengaturan)
-          - Bahasa Indonesia bisa dipilih di pengaturan (bahasa lain tetap ada)
-          - Versi aplikasi naik ke 1.6.0
+          Yang baru:
+          - Pas pusing karena digoyang keras, hewannya sekarang diam di tempat jatuhnya walaupun mouse bergerak jauh. Dia bangun dulu, baru mengejar mouse lagi
+          - Memilih hewan atau gaya langsung memutar suara hewan itu, jadi langsung kedengaran bedanya
+
+          Perbaikan:
+          - Suara mendengkur sekarang khusus kucing; anjing menggonggong, beruang mengaum, rubah dan kelinci memakai suaranya masing-masing
+          - Popup update sekarang muncul segera setelah aplikasi dibuka, lalu dicek lagi tiap 5 menit, tidak menunggu lama
 
           Cara pakai: download Meow-Cursor-Windows.zip, extract, jalankan Meow Cursor.exe.
           Windows mungkin menampilkan peringatan karena aplikasinya belum ditandatangani: klik More info lalu Run anyway.
           "@
-          gh release view v1.6.0-id *> $null
+          gh release view v1.6.1-id *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload v1.6.0-id Meow-Cursor-Windows.zip --clobber
+            gh release upload v1.6.1-id Meow-Cursor-Windows.zip --clobber
             if ($LASTEXITCODE) { exit 1 }
-            gh release edit v1.6.0-id --draft=false --title "Meow Cursor v1.6.0-id — Windows (Bahasa Indonesia)" --notes $notes
+            gh release edit v1.6.1-id --draft=false --title "Meow Cursor v1.6.1-id — Windows (Bahasa Indonesia)" --notes $notes
           } else {
-            gh release create v1.6.0-id Meow-Cursor-Windows.zip --title "Meow Cursor v1.6.0-id — Windows (Bahasa Indonesia)" --notes $notes
+            gh release create v1.6.1-id Meow-Cursor-Windows.zip --title "Meow Cursor v1.6.1-id — Windows (Bahasa Indonesia)" --notes $notes
           }
           if ($LASTEXITCODE) { exit 1 }
-          gh release view v1.6.0-id
+          gh release view v1.6.1-id
