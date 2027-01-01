@@ -116,6 +116,7 @@
     "cursor.sensitivity": "Mouse response sensitivity",
     "cursor.hideArrow": "Animal becomes the mouse (arrow hidden, no dot)",
     "cursor.dot": "Mouse becomes a small dot (animal chases the dot)",
+    "cursor.dotDistance": "Distance from the dot",
     "cursor.typing": "Step aside while I type",
     "cursor.naps": "Nap when I'm away",
     "cursor.sounds": "Sound effects",

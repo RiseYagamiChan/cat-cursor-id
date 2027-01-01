@@ -159,7 +159,7 @@ final class Overlay: NSObject {
         let pointerMode = Self.pointerMode(hideArrow: model.hidePointer, showDot: model.showDot, typing: typingHidden)
         if pointerMode != "own", script == nil { if tick % 6 == 0 { SystemPointer.hide() } } else { SystemPointer.show() }
         let k = CGFloat(model.size) / 100
-        follower.size = k; follower.sensitivity = model.sensitivity; follower.allowSleep = model.naps; follower.toy = model.toy; follower.animal = model.current.animal
+        follower.size = k; follower.sensitivity = model.sensitivity; follower.dotMode = model.showDot && !model.hidePointer; follower.dotDistance = model.dotDistance; follower.allowSleep = model.naps; follower.toy = model.toy; follower.animal = model.current.animal
         let wasP = follower.pos
         follower.step(dt, m)
         if script == nil, let c = follower.cue { model.sound(c) }

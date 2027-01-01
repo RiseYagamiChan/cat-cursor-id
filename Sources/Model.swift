@@ -18,6 +18,7 @@ final class Model: ObservableObject {
     @Published var sounds: Bool { didSet { d.set(sounds, forKey: "sounds") } }
     @Published var soundVolume: Double { didSet { d.set(soundVolume, forKey: "soundVolume") } }
     @Published var sensitivity: Double { didSet { d.set(sensitivity, forKey: "sensitivity") } }
+    @Published var dotDistance: Double { didSet { d.set(dotDistance, forKey: "dotDistance") } }
     @Published var language: String { didSet { d.set(language, forKey: "language"); Lang.use(language); onLanguage?() } }     // "" follows the computer
     @Published var look: Look { didSet { d.set(look.rawValue, forKey: "look"); Look.now = look; onLook?() } }
     @Published var toy: Plaything { didSet { d.set(toy.rawValue, forKey: "toy") } }      // what it plays with when left alone
@@ -26,12 +27,13 @@ final class Model: ObservableObject {
     private var saving: DispatchWorkItem?
 
     init() {
-        d.register(defaults: ["selected": "midnight", "enabled": true, "size": 72, "opacity": 1, "hidePointer": true, "showDot": true, "hideTyping": true, "naps": true, "sounds": true, "soundVolume": 0.5, "sensitivity": 1.0])
+        d.register(defaults: ["selected": "midnight", "enabled": true, "size": 72, "opacity": 1, "hidePointer": true, "showDot": true, "hideTyping": true, "naps": true, "sounds": true, "soundVolume": 0.5, "sensitivity": 1.0, "dotDistance": 72.0])
         selected = d.string(forKey: "selected") ?? "midnight"; enabled = d.bool(forKey: "enabled")
         size = d.double(forKey: "size"); opacity = d.double(forKey: "opacity")
         // Cat is the whole pointer: no dot while the arrow is hidden.
         hidePointer = d.bool(forKey: "hidePointer"); showDot = d.bool(forKey: "showDot") && !hidePointer; hideTyping = d.bool(forKey: "hideTyping"); naps = d.bool(forKey: "naps")
         sounds = d.bool(forKey: "sounds"); soundVolume = d.double(forKey: "soundVolume"); sensitivity = min(3, max(0.25, d.double(forKey: "sensitivity") <= 0 ? 1 : d.double(forKey: "sensitivity")))
+        dotDistance = min(140, max(0, d.double(forKey: "dotDistance")))
         look = Look(rawValue: d.string(forKey: "look") ?? "") ?? .yarn; toy = Plaything(rawValue: d.string(forKey: "toy") ?? "") ?? .yarn
         language = d.string(forKey: "language") ?? ""; Lang.use(language); Look.now = look
         if let x = try? Data(contentsOf: file) {

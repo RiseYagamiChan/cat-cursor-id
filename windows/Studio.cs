@@ -370,12 +370,13 @@ sealed class Studio : Window
 
     void CursorForm()
     {
-        var c = model.set; PlaySlider vol = null; PlaySwitch dot = null;
+        var c = model.set; PlaySlider vol = null; PlaySwitch dot = null; PlaySlider dist = null;
         PlaySlider Level(string t, string bit, double lo, double hi, Func<double> get, Action<double> put) => Slide(t, bit, lo, hi, s => get(), v => { put(v); model.SaveSoon(); });
         void Line() => side.Children.Add(new Border { Height = 1, Background = Toy.B("000000", 0.1), Margin = new Thickness(0, 4, 0, 12) });
         Level(L("cursor.size"), "size", 36, 150, () => c.size, v => c.size = v); Level(L("cursor.opacity"), "opacity", 0.3, 1, () => c.opacity, v => c.opacity = v); Level(L("cursor.sensitivity"), "size", 0.25, 3, () => c.sensitivity, v => c.sensitivity = v); Line(); ToyTiles(); Line();
-        Check(L("cursor.hideArrow"), () => c.hidePointer, v => { c.hidePointer = v; if (v) { c.showDot = false; dot.IsChecked = false; dot.Redraw(); } dot.IsEnabled = !v; model.SaveSoon(); });
-        dot = Check(L("cursor.dot"), () => c.showDot && !c.hidePointer, v => { c.showDot = v && !c.hidePointer; model.SaveSoon(); }); dot.IsEnabled = !c.hidePointer;
+        Check(L("cursor.hideArrow"), () => c.hidePointer, v => { c.hidePointer = v; if (v) { c.showDot = false; dot.IsChecked = false; dot.Redraw(); } dot.IsEnabled = !v; if (dist != null) dist.IsEnabled = !v && c.showDot; model.SaveSoon(); });
+        dot = Check(L("cursor.dot"), () => c.showDot && !c.hidePointer, v => { c.showDot = v && !c.hidePointer; if (dist != null) dist.IsEnabled = c.showDot; model.SaveSoon(); }); dot.IsEnabled = !c.hidePointer;
+        dist = Level(L("cursor.dotDistance"), "size", 0, 140, () => c.dotDistance, v => c.dotDistance = v); dist.IsEnabled = c.showDot && !c.hidePointer;
         Check(L("cursor.typing"), () => c.hideTyping, v => { c.hideTyping = v; model.SaveSoon(); }); Check(L("cursor.naps"), () => c.naps, v => { c.naps = v; model.SaveSoon(); }); Line();
         Check(L("cursor.sounds"), () => c.sounds, v => { c.sounds = v; vol.IsEnabled = v; model.SaveSoon(); model.Sound(Act.meow); });
         vol = Level(L("cursor.volume"), "volume", 0.05, 1, () => c.soundVolume, v => { c.soundVolume = v; model.Sound(Act.meow); }); vol.IsEnabled = c.sounds; Line();

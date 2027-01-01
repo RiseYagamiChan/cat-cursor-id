@@ -119,6 +119,25 @@ static class SelfTest
         b1.AtLogin = true; bool on = b1.AtLogin; b1.AtLogin = false; Check("opens at sign-in, and can be turned off", on && !b1.AtLogin);
         Check("update tags read as versions", Updater.Parse("v1.4.3-id").ToString(3) == "1.4.3" && Updater.Parse("nonsense") == null && Updater.Newer("v99.0.0") && !Updater.Newer("v0.0.1"));
         // Pointer modes: animal full (no dot), small dot to chase, normal arrow.
+        // Dot distance: soft leash behind the travel direction, dot stays visible.
+        foreach (var a in new[] { 0.0, Math.PI / 4, Math.PI / 2, 3 * Math.PI / 4, Math.PI, -3 * Math.PI / 4, -Math.PI / 2, -Math.PI / 4 })
+        {
+            f = Fresh(); f.dotMode = true; double mx = 500, my = 500;
+            for (int i = 0; i < 150; i++) { mx = 500 + Math.Cos(a) * 3.2 * i; my = 500 + Math.Sin(a) * 3.2 * i; f.step(1 / 60.0, At(mx, my)); }
+            Go(4, f, (t, i) => At(mx, my));
+            double behind = (mx - f.pos.x) * Math.Cos(a) + (my - f.pos.y) * Math.Sin(a);
+            double side = Math.Abs(-(mx - f.pos.x) * Math.Sin(a) + (my - f.pos.y) * Math.Cos(a));
+            float face = M.abs(M.wrapAngle(f.anim.heading - (float)Math.Atan2((my - f.pos.y) / 0.62, mx - f.pos.x)));
+            Check($"settles behind the dot at {a * 180 / Math.PI:0} degrees, facing it", behind > 34 && side < 26 && face < 0.35f, $"behind {behind:0} side {side:0} gap {f.gap:0}");
+        }
+        f = Fresh(); f.dotMode = true; f.dotDistance = 0; Go(3, f, (t, i) => At(800, 500));
+        Check("dot distance 0 glues on like before", f.gap < 45, f.gap);
+        f = Fresh(); f.dotMode = true; var gaps = new List<double>(); var pts = new List<P2>();
+        for (int i = 0; i < 110; i++) { f.step(1 / 60.0, At(300 + 5 * i, 500)); pts.Add(f.pos); gaps.Add(f.gap); }
+        for (int i = 0; i < 110; i++) { f.step(1 / 60.0, At(850, 500 + 5 * i)); pts.Add(f.pos); gaps.Add(f.gap); }
+        double maxDev = 0; var pa = pts[100]; var pb = pts[pts.Count - 1];
+        foreach (var q in pts.Skip(100)) maxDev = Math.Max(maxDev, Math.Abs((pb.y - pa.y) * q.x - (pb.x - pa.x) * q.y + pb.x * pa.y - pb.y * pa.x) / M.hypot(pb.y - pa.y, pb.x - pa.x));
+        Check("dot leash curves and breathes, not on rails", maxDev > 18 && gaps.Skip(60).Max() - gaps.Skip(60).Min() > 18, $"curve {maxDev:0} gap {gaps.Skip(60).Min():0}..{gaps.Skip(60).Max():0}");
         Check("pointer mode: animal is the whole mouse", Overlay.PointerWant(true, false, false, false, false, 1) == "none1");
         Check("pointer mode: arrow becomes a small dot to chase", Overlay.PointerWant(false, true, false, false, false, 1) == "dot1");
         Check("pointer mode: dot rests while typing", Overlay.PointerWant(false, true, true, false, false, 1) == "none1");

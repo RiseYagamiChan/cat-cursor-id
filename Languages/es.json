@@ -110,6 +110,7 @@
     "cursor.sensitivity": "Sensibilidad de respuesta del ratón",
     "cursor.hideArrow": "El animal es el ratón (sin flecha ni punto)",
     "cursor.dot": "El ratón se vuelve un punto pequeño (el animal lo persigue)",
+    "cursor.dotDistance": "Distancia desde el punto",
     "cursor.typing": "Apartarse mientras escribo",
     "cursor.naps": "Dormir cuando no estoy",
     "cursor.sounds": "Efectos de sonido",

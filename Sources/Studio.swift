@@ -281,6 +281,7 @@ struct CursorSettings: View {
             Divider()
             toggle("cursor.hideArrow", Binding(get: { model.hidePointer }, set: { model.hidePointer = $0; if $0 { model.showDot = false } }))
             toggle("cursor.dot", Binding(get: { model.showDot && !model.hidePointer }, set: { model.showDot = $0 && !model.hidePointer })).disabled(model.hidePointer)
+            slider("cursor.dotDistance", .size, $model.dotDistance, 0...140).disabled(model.hidePointer || !model.showDot).opacity(model.hidePointer || !model.showDot ? 0.45 : 1)
             toggle("cursor.typing", $model.hideTyping); toggle("cursor.naps", $model.naps)
             Divider()
             toggle("cursor.sounds", Binding(get: { model.sounds }, set: { model.sounds = $0; model.sound(.meow) }))

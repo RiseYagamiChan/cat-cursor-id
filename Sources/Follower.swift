@@ -34,6 +34,8 @@ final class Follower {
     var pos = CGPoint(x: 400, y: 400)
     var size: CGFloat = 1                 // points per rig unit
     var sensitivity: Double = 1           // mouse response: 0.25 slow .. 3 instant
+    var dotMode = false                   // arrow is a small dot the animal chases (full-cat mode: false, exact mouse)
+    var dotDistance: Double = 72          // soft leash behind the dot, 0 = old glued-on behaviour .. 140 far
     var allowSleep = true
     var animal = Animal.cat   // whose personality moves it; set from the current style
     var toy = Plaything.none              // what it plays with when nothing happens
@@ -50,6 +52,8 @@ final class Follower {
     private var clock: Double = 0, cooldown: Double = 0, nextStretch = 14.0
     private(set) var calm: Double = 0
     private var playFrom = 12.0, playFor = 15.0     // calm: no mouse and no keyboard
+    private var travelX = -0.67, travelY = -0.74, mouseSpeed = 0.0, leash = 0.0   // remembered travel direction (ground coords) + breathing leash
+    private var softGoal: CGPoint?
 
     func step(_ dt: Double, _ m: MouseSample) {
         clock += dt; cooldown -= dt; cue = nil
@@ -96,7 +100,9 @@ final class Follower {
         // Chasing from far (running back after a dizzy spell, pointer still):
         // face the pointer itself, not its last movement or the idle diagonal.
         if catchUp || dist > 48 * k { wanted = atan2(Float(to.y) / 0.62, Float(to.x)) }
-        else if idle > 0.35, !m.left, act != .fall, act != .purr {
+        else if dotMode, dotDistance > 0, act != .fall, act != .purr {
+            wanted = atan2(Float(to.y) / 0.62, Float(to.x))   // settled behind the dot: keep facing it
+        } else if idle > 0.35, !m.left, act != .fall, act != .purr {
             // Settle facing the viewer, so the body never hides what the pointer is on for long.
             wanted = cos(wanted) <= 0 ? -2.35 : -0.8
         }
@@ -109,9 +115,28 @@ final class Follower {
             anim.heading = wrapAngle(anim.heading + now)
             anim.turnRate += (now / Float(dt) - anim.turnRate) * Float(1 - exp(-34 * dt))
         } else { anim.turnRate = 0 }
-        let q = paw(anim.heading), goal = CGPoint(x: m.p.x - q.x, y: m.p.y - q.y)
-        var ex = goal.x - pos.x, ey = goal.y - pos.y, err = hypot(ex, ey)
+        let q = paw(anim.heading)
         let sens = min(3, max(0.25, sensitivity))
+        // Soft leash behind the dot: breathes with speed, turning, idle and
+        // personality, lags on curves -- never a rigid offset on rails.
+        var goal = CGPoint(x: m.p.x - q.x, y: m.p.y - q.y)
+        mouseSpeed += (Double(moved) / max(dt, 0.001) - mouseSpeed) * (1 - exp(-6 * dt))
+        if dotMode, dotDistance > 0 {
+            if moved > 1.5, !petting, !recovering {
+                let rx = Double(dx), ry = Double(m.p.y - from.y) / 0.62, rl = max(0.001, hypot(rx, ry))
+                let blend = 1 - exp(-dt * (2.2 + min(7, mouseSpeed / 90) * pers.turn))
+                travelX += (rx / rl - travelX) * blend; travelY += (ry / rl - travelY) * blend
+                let tl = max(0.001, hypot(travelX, travelY)); travelX /= tl; travelY /= tl
+            }
+            let breathe = idle > 0.35 ? 1 + 0.045 * sin(clock * 1.7 + pers.rate * 2) : 1
+            let closeness = animal == .dog ? 0.92 : animal == .bear ? 1.08 : 1
+            let wantLeash = min(140, max(0, dotDistance)) * Double(k) * (0.88 + 0.38 * tanh(mouseSpeed / 450)) * breathe * closeness
+            leash += (wantLeash - leash) * (1 - exp(-2.6 * dt))
+            goal.x -= CGFloat(travelX * leash); goal.y -= CGFloat(travelY * 0.62 * leash)
+            if let sg = softGoal { let gl = CGFloat(1 - exp(-(5 + 9 * sens) * dt)); softGoal = CGPoint(x: sg.x + (goal.x - sg.x) * gl, y: sg.y + (goal.y - sg.y) * gl) } else { softGoal = goal }
+            goal = softGoal!
+        } else { softGoal = nil; leash = 0 }
+        var ex = goal.x - pos.x, ey = goal.y - pos.y, err = hypot(ex, ey)
         let fade = min(1, max(0, (3 - sens) / 2.25))   // personality fades out as sensitivity rises, so at full the animal is glued to the pointer exactly as before
         if pers.zigzag > 0, err > 0 {
             // A fox weaves: the goal sways sideways while it runs, settling back onto the pointer as it arrives.
@@ -151,7 +176,7 @@ final class Follower {
         scrollIdle = m.scroll != 0 ? 0 : scrollIdle + dt
         let moving = unit > 26 || err > 9 * k
         if recovering, act == .wake, anim.finished { recovering = false; catchUp = true; catchUpT = 0 }   // back on its feet: run back to the pointer below
-        if petting, act == .purr, clock >= petUntil, shake != .purr { petting = false; if dist > 24 * k { catchUp = true; catchUpT = 0 } }   // stroke over: run back at normal speed, no leap
+        if petting, act == .purr, clock >= petUntil, shake != .purr { petting = false; if err > 24 * k { catchUp = true; catchUpT = 0 } }   // stroke over: run back at normal speed, no leap
         if let s = shake {
             if s == .fall { anim.heading = cos(anim.heading) <= 0 ? -2.75 : -0.4; wanted = anim.heading; recovering = true; petting = false; catchUp = false; anim.play(s, restart: true); cue = s }
             else if petting, act == .purr { petUntil = clock + 2 }   // still being stroked: enjoy it longer, no restart, no repeated sound
@@ -190,5 +215,5 @@ final class Follower {
         if m.scroll != 0 { anim.rollSpeed = max(4, min(16, Float(abs(m.scroll)) * 1.1 + 4)) * (m.scroll > 0 ? -1 : 1) }
         anim.step(Float(dt))
     }
-    func jump(to p: CGPoint) { pos = p; last = p; trail = nil; recovering = false; catchUp = false; petting = false }
+    func jump(to p: CGPoint) { pos = p; last = p; trail = nil; recovering = false; catchUp = false; petting = false; softGoal = nil; leash = 0; mouseSpeed = 0 }
 }

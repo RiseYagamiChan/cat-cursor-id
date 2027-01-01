@@ -110,6 +110,7 @@
     "cursor.sensitivity": "鼠标响应灵敏度",
     "cursor.hideArrow": "动物成为鼠标（隐藏箭头，无圆点）",
     "cursor.dot": "鼠标变成小圆点（动物追逐圆点）",
+    "cursor.dotDistance": "与圆点的距离",
     "cursor.typing": "打字时让到一边",
     "cursor.naps": "离开时打盹",
     "cursor.sounds": "音效",

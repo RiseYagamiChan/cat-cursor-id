@@ -127,6 +127,24 @@ enum SelfTest {
         f = fresh(); _ = run(0.6, f) { _, _ in at(900, 500) }; _ = run(1.5, f) { _, _ in at(900, 500) }
         check("turns back to face you", abs(wrapAngle(f.anim.heading + 0.8)) < 0.1, "\(f.anim.heading)")
         // Pointer modes: animal full (no dot), small dot to chase, normal arrow.
+        // Dot distance: soft leash behind the travel direction, dot stays visible.
+        for a in [0.0, Double.pi / 4, .pi / 2, 3 * .pi / 4, .pi, -3 * .pi / 4, -.pi / 2, -.pi / 4] {
+            f = fresh(); f.dotMode = true; var mx = 500.0, my = 500.0
+            for i in 0..<150 { mx = 500 + cos(a) * 3.2 * Double(i); my = 500 + sin(a) * 3.2 * Double(i); f.step(1 / 60.0, at(CGFloat(mx), CGFloat(my))) }
+            _ = run(4, f) { _, _ in at(CGFloat(mx), CGFloat(my)) }
+            let behind = (mx - Double(f.pos.x)) * cos(a) + (my - Double(f.pos.y)) * sin(a)
+            let side = abs(-(mx - Double(f.pos.x)) * sin(a) + (my - Double(f.pos.y)) * cos(a))
+            let face = abs(wrapAngle(f.anim.heading - Float(atan2((my - Double(f.pos.y)) / 0.62, mx - Double(f.pos.x)))))
+            check("settles behind the dot at \(Int(a * 180 / .pi)) degrees, facing it", behind > 34 && side < 26 && face < 0.35, "behind \(Int(behind)) side \(Int(side)) gap \(Int(f.gap))")
+        }
+        f = fresh(); f.dotMode = true; f.dotDistance = 0; _ = run(3, f) { _, _ in at(800, 500) }
+        check("dot distance 0 glues on like before", f.gap < 45, "gap \(Int(f.gap))")
+        f = fresh(); f.dotMode = true; var gaps: [Double] = []; var pts: [CGPoint] = []
+        for i in 0..<110 { f.step(1 / 60.0, at(CGFloat(300 + 5 * i), 500)); pts.append(f.pos); gaps.append(Double(f.gap)) }
+        for i in 0..<110 { f.step(1 / 60.0, at(850, CGFloat(500 + 5 * i))); pts.append(f.pos); gaps.append(Double(f.gap)) }
+        var maxDev = 0.0; let pa = pts[100], pb = pts[pts.count - 1]
+        for q in pts.dropFirst(100) { maxDev = max(maxDev, abs(Double((pb.y - pa.y) * q.x - (pb.x - pa.x) * q.y + pb.x * pa.y - pb.y * pa.x)) / hypot(Double(pb.y - pa.y), Double(pb.x - pa.x))) }
+        check("dot leash curves and breathes, not on rails", maxDev > 18 && (gaps.dropFirst(60).max() ?? 0) - (gaps.dropFirst(60).min() ?? 0) > 18, "curve \(Int(maxDev))")
         check("pointer mode: animal is the whole mouse", Overlay.pointerMode(hideArrow: true, showDot: false, typing: false) == "none")
         check("pointer mode: arrow becomes a small dot to chase", Overlay.pointerMode(hideArrow: false, showDot: true, typing: false) == "dot")
         check("pointer mode: dot rests while typing", Overlay.pointerMode(hideArrow: false, showDot: true, typing: true) == "none")

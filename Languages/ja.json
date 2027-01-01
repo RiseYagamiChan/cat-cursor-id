@@ -110,6 +110,7 @@
     "cursor.sensitivity": "マウス反応の感度",
     "cursor.hideArrow": "動物がマウスになる（矢印なし、点なし）",
     "cursor.dot": "マウスが小さな点になる（動物が追いかける）",
+    "cursor.dotDistance": "点からの距離",
     "cursor.typing": "入力中はどいてもらう",
     "cursor.naps": "離れている間は昼寝",
     "cursor.sounds": "効果音",

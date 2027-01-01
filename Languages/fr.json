@@ -110,6 +110,7 @@
     "cursor.sensitivity": "Sensibilité de la réponse de la souris",
     "cursor.hideArrow": "L'animal devient la souris (flèche masquée, sans point)",
     "cursor.dot": "La souris devient un petit point (l'animal le poursuit)",
+    "cursor.dotDistance": "Distance depuis le point",
     "cursor.typing": "S'écarter quand j'écris",
     "cursor.naps": "Faire la sieste en mon absence",
     "cursor.sounds": "Effets sonores",

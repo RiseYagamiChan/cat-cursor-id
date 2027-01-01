@@ -39,6 +39,8 @@ sealed class Follower
     public P2 pos = new P2(400, 400);
     public double size = 1;             // points per rig unit
     public double sensitivity = 1;      // mouse response: 0.25 slow .. 3 instant
+    public bool dotMode;                // arrow is a small dot the animal chases (full-cat mode: false, exact mouse)
+    public double dotDistance = 72;     // soft leash behind the dot, 0 = old glued-on behaviour .. 140 far
     public bool allowSleep = true;
     public Animal animal = Animal.cat;  // whose personality moves it; set from the current style
     public Plaything toy = Plaything.none;      // what it plays with when nothing happens
@@ -49,6 +51,7 @@ sealed class Follower
     double velocity, scrollIdle = 9, dirX, runX, runStart, clock, cooldown, nextStretch = 14;
     float wanted = -2.3f; bool dragging, recovering, catchUp, petting; double catchUpT, petUntil;   // catchUp: running back after a dizzy spell or a purr, at normal run speed   // recovering: dizzy from a hard shake, then getting up   // petting: enjoying being stroked, stays put until petUntil
     readonly List<(double at, double speed)> reversals = new List<(double, double)>();
+    double travelX = -0.67, travelY = -0.74, mouseSpeed, leash; P2? softGoal;   // remembered travel direction (ground coords) + breathing leash length
 
     public void step(double dt, MouseSample m)
     {
@@ -93,6 +96,7 @@ sealed class Follower
         // face the pointer itself, not its last movement or the idle diagonal.
         if (catchUp || dist > 48 * k) wanted = (float)Math.Atan2(to.y / 0.62, to.x);
         // Settle facing the viewer, so the body never hides what the pointer is on for long.
+        else if (dotMode && dotDistance > 0 && act != Act.fall && act != Act.purr) wanted = (float)Math.Atan2(to.y / 0.62, to.x);   // settled behind the dot: keep facing it
         else if (idle > 0.35 && !m.left && act != Act.fall && act != Act.purr) wanted = cos(wanted) <= 0 ? -2.35f : -0.8f;
         bool locked = (act == Act.fall || act == Act.purr) && (!anim.finished || petting);
         if (!locked)
@@ -106,8 +110,31 @@ sealed class Follower
         }
         else anim.turnRate = 0;
         var g = Rig.ProjectGround(cos(anim.heading) * 33, sin(anim.heading) * 33);
-        double ex = m.p.x - g.x * k - pos.x, ey = m.p.y - (g.y * k - 1) - pos.y, err = hypot(ex, ey), speed = 0;
         double sens = Math.Max(0.25, Math.Min(3, sensitivity));
+        // Soft leash behind the dot: the goal breathes with mouse speed, turning,
+        // idle and personality, and lags on curves -- never a rigid offset on rails.
+        double goalX = m.p.x - g.x * k, goalY = m.p.y - (g.y * k - 1);
+        mouseSpeed += (moved / Math.Max(dt, 0.001) - mouseSpeed) * (1 - Math.Exp(-6 * dt));
+        if (dotMode && dotDistance > 0)
+        {
+            if (moved > 1.5 && !petting && !recovering)
+            {
+                double rx = dx, ry = (m.p.y - from.y) / 0.62, rl = Math.Max(0.001, hypot(rx, ry));
+                double blend = 1 - Math.Exp(-dt * (2.2 + Math.Min(7, mouseSpeed / 90) * pers.turn));   // direction memory turns late: curves, overshoot
+                travelX += (rx / rl - travelX) * blend; travelY += (ry / rl - travelY) * blend;
+                double tl = Math.Max(0.001, hypot(travelX, travelY)); travelX /= tl; travelY /= tl;
+            }
+            double breathe = idle > 0.35 ? 1 + 0.045 * Math.Sin(clock * 1.7 + pers.rate * 2) : 1;
+            double closeness = animal == Animal.dog ? 0.92 : animal == Animal.bear ? 1.08 : 1;
+            double wantLeash = Math.Max(0, Math.Min(140, dotDistance)) * k * (0.88 + 0.38 * Math.Tanh(mouseSpeed / 450)) * breathe * closeness;
+            leash += (wantLeash - leash) * (1 - Math.Exp(-2.6 * dt));   // stretches at speed, settles back slowly
+            goalX -= travelX * leash; goalY -= travelY * 0.62 * leash;
+            if (softGoal is P2 sg) { double gl = 1 - Math.Exp(-(5 + 9 * sens) * dt); softGoal = new P2(sg.x + (goalX - sg.x) * gl, sg.y + (goalY - sg.y) * gl); }
+            else softGoal = new P2(goalX, goalY);
+            goalX = softGoal.Value.x; goalY = softGoal.Value.y;
+        }
+        else { softGoal = null; leash = 0; }
+        double ex = goalX - pos.x, ey = goalY - pos.y, err = hypot(ex, ey), speed = 0;
         double fade = Math.Max(0, Math.Min(1, (3 - sens) / 2.25));   // personality fades out as sensitivity rises, so at full the animal is glued to the pointer exactly as before
         if (pers.zigzag > 0 && err > 0)
         {
@@ -151,7 +178,7 @@ sealed class Follower
         bool moving = unit > 26 || err > 9 * k;
         void Hit(Act a) { anim.play(a, true); cue = a; }
         if (recovering && act == Act.wake && anim.finished) { recovering = false; catchUp = true; catchUpT = 0; }   // back on its feet: run back to the pointer below
-        if (petting && act == Act.purr && clock >= petUntil && shake != Act.purr) { petting = false; if (dist > 24 * k) { catchUp = true; catchUpT = 0; } }   // stroke over: run back at normal speed, no leap
+        if (petting && act == Act.purr && clock >= petUntil && shake != Act.purr) { petting = false; if (err > 24 * k) { catchUp = true; catchUpT = 0; } }   // stroke over: run back at normal speed, no leap
         if (shake is Act s)
         {
             if (s == Act.fall) { anim.heading = cos(anim.heading) <= 0 ? -2.75f : -0.4f; wanted = anim.heading; recovering = true; petting = false; catchUp = false; Hit(s); }
@@ -192,5 +219,5 @@ sealed class Follower
         if (m.scroll != 0) anim.rollSpeed = clamp((float)Math.Abs(m.scroll) * 1.1f + 4, 4, 16) * (m.scroll > 0 ? -1 : 1);
         anim.step((float)dt);
     }
-    public void jump(P2 p) { pos = p; last = p; trail = null; recovering = false; catchUp = false; petting = false; }
+    public void jump(P2 p) { pos = p; last = p; trail = null; recovering = false; catchUp = false; petting = false; softGoal = null; leash = 0; mouseSpeed = 0; }
 }
