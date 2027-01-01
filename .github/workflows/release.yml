@@ -33,34 +33,30 @@ jobs:
           $names = @($zip.Entries | ForEach-Object FullName); $zip.Dispose()
           if ($names.Count -ne 1 -or $names[0] -ne "Meow Cursor.exe") { throw "zip must contain only Meow Cursor.exe, got: $($names -join ', ')" }
           Get-Item ../Meow-Cursor-Windows.zip | Format-Table Name, Length
-      - name: Publish release v1.6.5-id
+      - name: Publish release v1.6.6-id
         working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $notes = @"
-          Meow Cursor v1.6.5-id — Windows (Bahasa Indonesia)
-
-          Yang baru:
-          - Pengaturan baru "Mouse tetap titik/hewan, pembeda di hewan" di tab Kursor (bawaan mati, nyalakan sendiri kalau mau): mouse tidak berubah jadi tangan/garis teks pas di atas tombol, link, atau kotak teks — tetap titik kecil atau hewan full, dan hewannya yang jadi pembeda dengan pose siap mendorong seperti klik kiri tahan
-          - Pas mouse di pinggir jendela buat ubah ukuran, hewannya pose menarik pinggirnya: kaki menggenggam pinggir, badan condong menjauh mengikuti arah pinggirnya, tidak melar
+          Meow Cursor v1.6.6-id — Windows (Bahasa Indonesia)
 
           Perbaikan:
-          - Sebelumnya bentuk mouse tiba-tiba berubah jadi biasa/tangan pas mau klik walaupun lagi mode titik/hewan; sekarang dengan pengaturan baru itu bentuknya tetap, dan panah biasa tetap muncul di Start Menu/Search seperti sebelumnya
-          - Pembaruan otomatis tidak lagi gagal "Access denied" gara-gara file .old lama yang tidak bisa dihapus; file lama sekarang selalu disisihkan dengan nama baru yang unik
+          - Hewan tidak muncul lagi setelah update: salinan baru sekarang menunggu salinan lama selesai menutup jauh lebih lama, jadi tidak ada lagi keadaan aplikasi tertutup total setelah update (Studio terbuka tapi ikon tray dan hewan hilang)
+          - Kalau thread hewan gagal di tengah jalan, sekarang dia restart sendiri dalam 1 detik, tidak lagi hilang sampai dimatikan-dinyalakan manual
+          - Hewan yang minggir saat mengetik sekarang balik sendiri setelah 2,5 detik berhenti mengetik, walaupun mouse tidak bergerak
+          - Ikon tray dipastikan tampil lagi setelah restart Explorer/update
 
-          - Sekarang satu file exe saja: zip isinya cuma Meow Cursor.exe, tidak ada file .config pendamping lagi, dan sisa .config/.old dari versi lama dibersihkan otomatis pas update/start
-
-          Cara pakai: download Meow-Cursor-Windows.zip, extract, jalankan Meow Cursor.exe.
+          Cara pakai: download Meow-Cursor-Windows.zip, extract, jalankan Meow Cursor.exe (satu file saja).
           Windows mungkin menampilkan peringatan karena aplikasinya belum ditandatangani: klik More info lalu Run anyway.
           "@
-          gh release view v1.6.5-id *> $null
+          gh release view v1.6.6-id *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload v1.6.5-id Meow-Cursor-Windows.zip --clobber
+            gh release upload v1.6.6-id Meow-Cursor-Windows.zip --clobber
             if ($LASTEXITCODE) { exit 1 }
-            gh release edit v1.6.5-id --draft=false --title "Meow Cursor v1.6.5-id — Windows (Bahasa Indonesia)" --notes $notes
+            gh release edit v1.6.6-id --draft=false --title "Meow Cursor v1.6.6-id — Windows (Bahasa Indonesia)" --notes $notes
           } else {
-            gh release create v1.6.5-id Meow-Cursor-Windows.zip --title "Meow Cursor v1.6.5-id — Windows (Bahasa Indonesia)" --notes $notes
+            gh release create v1.6.6-id Meow-Cursor-Windows.zip --title "Meow Cursor v1.6.6-id — Windows (Bahasa Indonesia)" --notes $notes
           }
           if ($LASTEXITCODE) { exit 1 }
-          gh release view v1.6.5-id
+          gh release view v1.6.6-id
