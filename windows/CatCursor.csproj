@@ -15,7 +15,7 @@
     <DebugType>none</DebugType>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon Condition="Exists('cat.ico')">cat.ico</ApplicationIcon>
-    <Version>1.6.3</Version>
+    <Version>1.6.4</Version>
     <Product>Meow Cursor</Product>
     <AssemblyTitle>Meow Cursor</AssemblyTitle>
     <Company>Wynne</Company>

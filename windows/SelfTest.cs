@@ -50,8 +50,13 @@ static class SelfTest
         f = Fresh(); var s = Go(1.6, f, (t, i) => At(500 + 35 * Math.Sin(t * 2 * Math.PI * 3), 500)); Check("gentle shake purrs", s.Contains(Act.purr) && !s.Contains(Act.fall));
         f = Fresh(); s = Go(1.6, f, (t, i) => At(500 + 150 * Math.Sin(t * 2 * Math.PI * 4), 500)); Check("hard shake falls", s.Contains(Act.fall) && !s.Contains(Act.purr));
         f = Fresh(); for (int i = 0; i < 200 && f.anim.act != Act.purr; i++) f.step(1 / 60.0, At(500 + 35 * Math.Sin(i / 60.0 * 2 * Math.PI * 3), 500));
-        { int stalls = 0, busy = 0; double far = 0; for (int i = 0; i < 100; i++) { double q = i / 60.0 * 2.2; var p = f.pos; f.step(1 / 60.0, At(500 + 400 * Math.Sin(q), 900 - 400 * Math.Cos(q))); if (f.anim.act == Act.purr) busy++; if (i > 30) { far = Math.Max(far, f.gap); if (M.hypot(f.pos.x - p.x, f.pos.y - p.y) < 2) stalls++; } }
-          Check("glides along while purring", stalls == 0 && busy == 100 && far < 260, $"{stalls} stalls, {busy} frames, {far:0} away"); }
+        { var strokedAt = f.pos; int busy = 0; for (int i = 0; i < 100; i++) { double q = i / 60.0 * 2.2; f.step(1 / 60.0, At(500 + 400 * Math.Sin(q), 900 - 400 * Math.Cos(q))); if (f.anim.act == Act.purr) busy++; }
+          Check("stays put while purring, however far the pointer goes", busy == 100 && f.pos.x == strokedAt.x && f.pos.y == strokedAt.y, $"{busy} purr frames, moved {M.hypot(f.pos.x - strokedAt.x, f.pos.y - strokedAt.y):0.0}");
+          double biggestStep = 0; var beforeStep = f.pos; for (int i = 0; i < 60 * 4; i++) { f.step(1 / 60.0, At(900, 900)); biggestStep = Math.Max(biggestStep, M.hypot(f.pos.x - beforeStep.x, f.pos.y - beforeStep.y)); beforeStep = f.pos; }
+          Check("after the stroke runs back at normal speed, no leap", biggestStep < 12 && f.gap < 45, $"biggest step {biggestStep:0.0}, gap {f.gap:0}"); }
+        f = Fresh(); for (int i = 0; i < 200 && f.anim.act != Act.purr; i++) f.step(1 / 60.0, At(500 + 35 * Math.Sin(i / 60.0 * 2 * Math.PI * 3), 500));
+        { var strokedAt = f.pos; int busy = 0; for (int i = 0; i < 60 * 4; i++) { f.step(1 / 60.0, At(f.pos.x + 35 * Math.Sin(i / 60.0 * 2 * Math.PI * 3), f.pos.y)); if (f.anim.act == Act.purr) busy++; }
+          Check("continued stroking nearby extends the purr in place", busy > 60 * 3 && f.pos.x == strokedAt.x && f.pos.y == strokedAt.y, $"{busy} purr frames"); }
         f = Fresh(); for (int i = 0; i < 200 && f.anim.act != Act.fall; i++) f.step(1 / 60.0, At(500 + 150 * Math.Sin(i / 60.0 * 2 * Math.PI * 4), 500));
         { var fell = f.pos; int busy = 0; for (int i = 0; i < 100; i++) { double q = i / 60.0 * 2.2; f.step(1 / 60.0, At(500 + 400 * Math.Sin(q), 900 - 400 * Math.Cos(q))); if (f.anim.act == Act.fall) busy++; }
           Check("stays put while dizzy, however far the pointer goes", busy == 100 && f.pos.x == fell.x && f.pos.y == fell.y, $"{busy} dizzy frames, moved {M.hypot(f.pos.x - fell.x, f.pos.y - fell.y):0.0}");

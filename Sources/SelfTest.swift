@@ -55,14 +55,23 @@ enum SelfTest {
         f = fresh()
         for i in 0..<200 where f.anim.act != .purr { f.step(1 / 60.0, at(500 + CGFloat(35 * sin(Double(i) / 60 * 2 * .pi * 3)), 500)) }
         do {
-            var stalls = 0, busy = 0, far: CGFloat = 0
+            let strokedAt = f.pos; var busy = 0
             for i in 0..<100 {
-                let q = Double(i) / 60 * 2.2, p = f.pos
+                let q = Double(i) / 60 * 2.2
                 f.step(1 / 60.0, at(500 + CGFloat(400 * sin(q)), 900 - CGFloat(400 * cos(q))))
                 if f.anim.act == .purr { busy += 1 }
-                if i > 30 { far = max(far, f.gap); if hypot(f.pos.x - p.x, f.pos.y - p.y) < 2 { stalls += 1 } }
             }
-            check("glides along while purring", stalls == 0 && busy == 100 && far < 260)
+            check("stays put while purring, however far the pointer goes", busy == 100 && f.pos == strokedAt)
+            var biggestStep: CGFloat = 0, beforeStep = f.pos
+            for _ in 0..<(60 * 4) { f.step(1 / 60.0, at(900, 900)); biggestStep = max(biggestStep, hypot(f.pos.x - beforeStep.x, f.pos.y - beforeStep.y)); beforeStep = f.pos }
+            check("after the stroke runs back at normal speed, no leap", biggestStep < 12 && f.gap < 45)
+        }
+        f = fresh()
+        for i in 0..<200 where f.anim.act != .purr { f.step(1 / 60.0, at(500 + CGFloat(35 * sin(Double(i) / 60 * 2 * .pi * 3)), 500)) }
+        do {
+            let strokedAt = f.pos; var busy = 0
+            for i in 0..<(60 * 4) { f.step(1 / 60.0, at(f.pos.x + CGFloat(35 * sin(Double(i) / 60 * 2 * .pi * 3)), f.pos.y)); if f.anim.act == .purr { busy += 1 } }
+            check("continued stroking nearby extends the purr in place", busy > 60 * 3 && f.pos == strokedAt)
         }
         f = fresh()
         for i in 0..<200 where f.anim.act != .fall { f.step(1 / 60.0, at(500 + CGFloat(150 * sin(Double(i) / 60 * 2 * .pi * 4)), 500)) }

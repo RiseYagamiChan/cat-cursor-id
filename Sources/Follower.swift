@@ -45,7 +45,7 @@ final class Follower {
     private var trail: CGPoint?           // dragged behind the pointer like a leash, so the cat faces where it is going
     private var velocity = 0.0
     private var wanted: Float = -2.3
-    private var downAt: CGPoint?, dragging = false, recovering = false, catchUp = false, catchUpT = 0.0, scrollIdle: Double = 9   // catchUp: running back after a dizzy spell, at normal run speed   // recovering: dizzy from a hard shake, then getting up, before it chases the pointer again
+    private var downAt: CGPoint?, dragging = false, recovering = false, catchUp = false, catchUpT = 0.0, petting = false, petUntil = 0.0, scrollIdle: Double = 9   // catchUp: running back after a dizzy spell or a purr, at normal run speed   // petting: enjoying being stroked, stays put until petUntil
     private var reversals: [(at: Double, speed: Double)] = [], dirX: CGFloat = 0, runX: CGFloat = 0, runStart: Double = 0
     private var clock: Double = 0, cooldown: Double = 0, nextStretch = 14.0
     private(set) var calm: Double = 0
@@ -63,6 +63,7 @@ final class Follower {
         shrink += ((m.small ? 0.62 : 1) - shrink) * CGFloat(1 - exp(-12 * dt))
         let k = size * shrink, act = anim.act
         if recovering, act != .fall, act != .wake { recovering = false }   // interrupted some other way: no longer getting up from a fall
+        if petting, act != .purr { petting = false }   // interrupted some other way: no longer being stroked
 
         // Shake: several quick left-right reversals. Speed tells petting from shaking.
         if dx != 0 {
@@ -75,10 +76,11 @@ final class Follower {
         }
         reversals.removeAll { clock - $0.at > 1.3 }
         var shake: Act?
-        if reversals.count >= 5, cooldown <= 0, !m.left {
+        let stroking = petting && act == .purr && hypot(m.p.x - pos.x, m.p.y - pos.y) < 180 * k   // still being stroked nearby: may extend the purr
+        if reversals.count >= 5, cooldown <= 0 || stroking, !m.left {
             let v = reversals.map(\.speed).reduce(0, +) / Double(reversals.count)
             shake = v > 1100 ? .fall : .purr
-            reversals.removeAll(); cooldown = 3
+            reversals.removeAll(); cooldown = shake == .purr ? 0 : 3
         }
 
         // Where to look and stand: paws just behind the pointer.
@@ -98,7 +100,7 @@ final class Follower {
             // Settle facing the viewer, so the body never hides what the pointer is on for long.
             wanted = cos(wanted) <= 0 ? -2.35 : -0.8
         }
-        let locked = (act == .fall || act == .purr) && !anim.finished
+        let locked = (act == .fall || act == .purr) && (!anim.finished || petting)
         if !locked {
             var turn = wrapAngle(wanted - anim.heading)
             // Turn around through the front, so the face stays in view.
@@ -118,9 +120,9 @@ final class Follower {
         }
         gap = dist
         var speed: CGFloat = 0
-        // Dizzy (and getting up after it): stay exactly where it fell, however far the pointer goes.
-        // Purring: stay put, but glide along if the pointer leaves.
-        let pullIn: CGFloat = recovering && (act == .fall || act == .wake) ? 0 : locked ? max(0, 1 - 90 / max(err, 1)) : 1
+        // Dizzy (and getting up after it) and purring under a stroke: stay exactly
+        // where it is, however far the pointer goes, until it is done.
+        let pullIn: CGFloat = (recovering && (act == .fall || act == .wake)) || (petting && act == .purr) ? 0 : locked && act == .fall ? max(0, 1 - 90 / max(err, 1)) : 1
         if pullIn > 0 {
             var f = CGFloat(1 - exp(-(m.left ? 46.0 : 30.0) * sens * max(1, sens) * (1 + (pers.rate - 1) * fade) * dt)) * pullIn   // quadratic above 1: full sensitivity, no visible lag
             // Back on its feet after a dizzy spell: run to the pointer at a normal
@@ -149,12 +151,15 @@ final class Follower {
         scrollIdle = m.scroll != 0 ? 0 : scrollIdle + dt
         let moving = unit > 26 || err > 9 * k
         if recovering, act == .wake, anim.finished { recovering = false; catchUp = true; catchUpT = 0 }   // back on its feet: run back to the pointer below
+        if petting, act == .purr, clock >= petUntil, shake != .purr { petting = false; if dist > 24 * k { catchUp = true; catchUpT = 0 } }   // stroke over: run back at normal speed, no leap
         if let s = shake {
-            if s == .fall { anim.heading = cos(anim.heading) <= 0 ? -2.75 : -0.4; wanted = anim.heading; recovering = true; catchUp = false }
-            anim.play(s, restart: true); cue = s
+            if s == .fall { anim.heading = cos(anim.heading) <= 0 ? -2.75 : -0.4; wanted = anim.heading; recovering = true; petting = false; catchUp = false; anim.play(s, restart: true); cue = s }
+            else if petting, act == .purr { petUntil = clock + 2 }   // still being stroked: enjoy it longer, no restart, no repeated sound
+            else { petting = true; petUntil = clock + 2; catchUp = false; anim.play(s, restart: true); cue = s }
         }
         else if recovering, act == .fall, anim.finished { anim.play(.wake, restart: true) }   // dizzy spell over: get up first
         else if recovering, act == .fall || act == .wake { }   // still dizzy / getting up: clicks and scroll wait
+        else if petting, act == .purr, m.leftClicks + m.rightClicks + m.otherClicks == 0 { }   // still being stroked: stay enjoying it
         else if m.leftClicks > 0 { anim.play(.leftPaw, restart: true); cue = .leftPaw }
         else if m.rightClicks > 0 { anim.play(.rightPaw, restart: true); cue = .rightPaw }
         else if m.otherClicks > 0 { anim.play(.bothPaws, restart: true); cue = .bothPaws }
@@ -185,5 +190,5 @@ final class Follower {
         if m.scroll != 0 { anim.rollSpeed = max(4, min(16, Float(abs(m.scroll)) * 1.1 + 4)) * (m.scroll > 0 ? -1 : 1) }
         anim.step(Float(dt))
     }
-    func jump(to p: CGPoint) { pos = p; last = p; trail = nil; recovering = false; catchUp = false }
+    func jump(to p: CGPoint) { pos = p; last = p; trail = nil; recovering = false; catchUp = false; petting = false }
 }
