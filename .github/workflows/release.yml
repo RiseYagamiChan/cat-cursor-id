@@ -26,9 +26,12 @@ jobs:
           Get-ChildItem out | Format-Table Name, Length
       - name: Package
         run: |
-          $files = @("out/Meow Cursor.exe")
-          if (Test-Path "out/Meow Cursor.exe.config") { $files += "out/Meow Cursor.exe.config" }
-          Compress-Archive -Path $files -DestinationPath ../Meow-Cursor-Windows.zip -Force
+          if (Test-Path "out/Meow Cursor.exe.config") { throw "exe.config generated: the app must be one file only" }
+          Compress-Archive -Path "out/Meow Cursor.exe" -DestinationPath ../Meow-Cursor-Windows.zip -Force
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path ../Meow-Cursor-Windows.zip))
+          $names = @($zip.Entries | ForEach-Object FullName); $zip.Dispose()
+          if ($names.Count -ne 1 -or $names[0] -ne "Meow Cursor.exe") { throw "zip must contain only Meow Cursor.exe, got: $($names -join ', ')" }
           Get-Item ../Meow-Cursor-Windows.zip | Format-Table Name, Length
       - name: Publish release v1.6.5-id
         working-directory: .
@@ -44,6 +47,9 @@ jobs:
 
           Perbaikan:
           - Sebelumnya bentuk mouse tiba-tiba berubah jadi biasa/tangan pas mau klik walaupun lagi mode titik/hewan; sekarang dengan pengaturan baru itu bentuknya tetap, dan panah biasa tetap muncul di Start Menu/Search seperti sebelumnya
+          - Pembaruan otomatis tidak lagi gagal "Access denied" gara-gara file .old lama yang tidak bisa dihapus; file lama sekarang selalu disisihkan dengan nama baru yang unik
+
+          - Sekarang satu file exe saja: zip isinya cuma Meow Cursor.exe, tidak ada file .config pendamping lagi, dan sisa .config/.old dari versi lama dibersihkan otomatis pas update/start
 
           Cara pakai: download Meow-Cursor-Windows.zip, extract, jalankan Meow Cursor.exe.
           Windows mungkin menampilkan peringatan karena aplikasinya belum ditandatangani: klik More info lalu Run anyway.
