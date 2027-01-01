@@ -33,30 +33,29 @@ jobs:
           $names = @($zip.Entries | ForEach-Object FullName); $zip.Dispose()
           if ($names.Count -ne 1 -or $names[0] -ne "Meow Cursor.exe") { throw "zip must contain only Meow Cursor.exe, got: $($names -join ', ')" }
           Get-Item ../Meow-Cursor-Windows.zip | Format-Table Name, Length
-      - name: Publish release v1.6.7-id
+      - name: Publish release v1.6.8-id
         working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $notes = @"
-          Meow Cursor v1.6.7-id — Windows (Bahasa Indonesia)
+          Meow Cursor v1.6.8-id — Windows (Bahasa Indonesia)
 
           Perbaikan:
-          - Gerakan hewan natural lagi seperti repo aslinya: jarak dari titik sekarang memakai titik jejak yang diseret di belakang mouse, bukan tujuan yang berputar mengelilingi mouse
-          - Pas mouse balik arah (misalnya geser ke kiri), hewan tidak lagi jalan mundur: dia diam, mouse lewat, lalu dia berbalik dan mengejar menghadap arah geraknya
-          - Tidak ada lagi pindah-pindah/teleport: kecepatan badan kontinu dan dibatasi kecepatan lari normal, sekeras apa pun mouse digeser
-          - Jarak hewan dari titik tetap bisa diatur dan tetap jauh di posisi penuh; diusap tetap diam menikmati, pusing tetap diam lalu bangun dan lari balik normal
-
+          - Pas menyeret file (klik tahan lalu geser, kiri atau kanan), hewan langsung nyamperin mouse dan mendorong/menarik nempel di situ, tidak lagi ditahan jarak titik di belakang
+          - Jauh: hewan lari dulu ke mouse; sudah sampai: pose mendorong sambil nempel mengikuti gerakan file
+          - Lepas seretan: hewan menjauh pelan kembali ke jarak titik biasa, tidak meloncat
+          - Sama seperti di web Playground pas menyeret meow.txt
           Cara pakai: download Meow-Cursor-Windows.zip, extract, jalankan Meow Cursor.exe (satu file saja).
           Windows mungkin menampilkan peringatan karena aplikasinya belum ditandatangani: klik More info lalu Run anyway.
           "@
-          gh release view v1.6.7-id *> $null
+          gh release view v1.6.8-id *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload v1.6.7-id Meow-Cursor-Windows.zip --clobber
+            gh release upload v1.6.8-id Meow-Cursor-Windows.zip --clobber
             if ($LASTEXITCODE) { exit 1 }
-            gh release edit v1.6.7-id --draft=false --title "Meow Cursor v1.6.7-id — Windows (Bahasa Indonesia)" --notes $notes
+            gh release edit v1.6.8-id --draft=false --title "Meow Cursor v1.6.8-id — Windows (Bahasa Indonesia)" --notes $notes
           } else {
-            gh release create v1.6.7-id Meow-Cursor-Windows.zip --title "Meow Cursor v1.6.7-id — Windows (Bahasa Indonesia)" --notes $notes
+            gh release create v1.6.8-id Meow-Cursor-Windows.zip --title "Meow Cursor v1.6.8-id — Windows (Bahasa Indonesia)" --notes $notes
           }
           if ($LASTEXITCODE) { exit 1 }
-          gh release view v1.6.7-id
+          gh release view v1.6.8-id
