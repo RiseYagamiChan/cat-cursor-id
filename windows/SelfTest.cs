@@ -143,6 +143,16 @@ static class SelfTest
         double maxDev = 0; var pa = pts[100]; var pb = pts[pts.Count - 1];
         foreach (var q in pts.Skip(100)) maxDev = Math.Max(maxDev, Math.Abs((pb.y - pa.y) * q.x - (pb.x - pa.x) * q.y + pb.x * pa.y - pb.y * pa.x) / M.hypot(pb.y - pa.y, pb.x - pa.x));
         Check("dot leash curves and breathes, not on rails", maxDev > 18 && gaps.Skip(60).Max() - gaps.Skip(60).Min() > 18, $"curve {maxDev:0} gap {gaps.Skip(60).Min():0}..{gaps.Skip(60).Max():0}");
+        // Reversal: never walk backwards, never teleport (trail leash, v1.6.7).
+        f = Fresh(); f.dotMode = true; f.dotDistance = 140; { int backFrames = 0, moveFrames = 0, leftFace = 0; double maxStepRev = 0; var prevRev = f.pos;
+          void RevStep(double mxRev) { f.step(1 / 60.0, At(mxRev, 500)); double vxRev = (f.pos.x - prevRev.x) * 60, vyRev = (f.pos.y - prevRev.y) * 60;
+            maxStepRev = Math.Max(maxStepRev, M.hypot(f.pos.x - prevRev.x, f.pos.y - prevRev.y));
+            if (M.hypot(vxRev, vyRev) > 120) { moveFrames++; if (M.abs(M.wrapAngle(f.anim.heading - (float)Math.Atan2(vyRev / 0.62, vxRev))) > 1.9f) backFrames++; }
+            prevRev = f.pos; }
+          for (int i = 0; i < 180; i++) RevStep(600 + 4 * i);
+          for (int i = 0; i < 120; i++) RevStep(1316);
+          for (int i = 0; i < 240; i++) { RevStep(1316 - 4 * i); if (i > 90 && i < 200 && M.cos(f.anim.heading) < -0.3f) leftFace++; }
+          Check("reversal never walks backwards or teleports", backFrames == 0 && maxStepRev < 26 && leftFace > 88, $"back {backFrames}/{moveFrames} step {maxStepRev:0.0} leftFace {leftFace}"); }
         Check("pointer mode: animal is the whole mouse", Overlay.PointerWant(true, false, false, false, false, 1) == "none1");
         Check("pointer mode: arrow becomes a small dot to chase", Overlay.PointerWant(false, true, false, false, false, 1) == "dot1");
         Check("pointer mode: dot rests while typing", Overlay.PointerWant(false, true, true, false, false, 1) == "none1");

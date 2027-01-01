@@ -149,6 +149,17 @@ enum SelfTest {
         var maxDev = 0.0; let pa = pts[100], pb = pts[pts.count - 1]
         for q in pts.dropFirst(100) { maxDev = max(maxDev, abs(Double((pb.y - pa.y) * q.x - (pb.x - pa.x) * q.y + pb.x * pa.y - pb.y * pa.x)) / hypot(Double(pb.y - pa.y), Double(pb.x - pa.x))) }
         check("dot leash curves and breathes, not on rails", maxDev > 18 && (gaps.dropFirst(60).max() ?? 0) - (gaps.dropFirst(60).min() ?? 0) > 18, "curve \(Int(maxDev))")
+        f = fresh(); f.dotMode = true; f.dotDistance = 140
+        var backFrames = 0, moveFrames = 0, leftFace = 0, maxStepRev = 0.0, prevRev = f.pos
+        func revStep(_ mxRev: Double) { f.step(1 / 60.0, at(CGFloat(mxRev), 500))
+            let vxRev = Double(f.pos.x - prevRev.x) * 60, vyRev = Double(f.pos.y - prevRev.y) * 60
+            maxStepRev = max(maxStepRev, hypot(Double(f.pos.x - prevRev.x), Double(f.pos.y - prevRev.y)))
+            if hypot(vxRev, vyRev) > 120 { moveFrames += 1; if abs(wrapAngle(f.anim.heading - Float(atan2(vyRev / 0.62, vxRev)))) > 1.9 { backFrames += 1 } }
+            prevRev = f.pos }
+        for i in 0..<180 { revStep(600 + 4 * Double(i)) }
+        for _ in 0..<120 { revStep(1316) }
+        for i in 0..<240 { revStep(1316 - 4 * Double(i)); if i > 90, i < 200, cos(f.anim.heading) < -0.3 { leftFace += 1 } }
+        check("reversal never walks backwards or teleports", backFrames == 0 && maxStepRev < 26 && leftFace > 88, "back \(backFrames)/\(moveFrames) step \(maxStepRev) leftFace \(leftFace)")
         check("pointer mode: animal is the whole mouse", Overlay.pointerMode(hideArrow: true, showDot: false, typing: false) == "none")
         check("pointer mode: arrow becomes a small dot to chase", Overlay.pointerMode(hideArrow: false, showDot: true, typing: false) == "dot")
         check("pointer mode: dot rests while typing", Overlay.pointerMode(hideArrow: false, showDot: true, typing: true) == "none")
