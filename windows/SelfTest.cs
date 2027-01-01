@@ -118,8 +118,8 @@ static class SelfTest
         b1.Save(); Lang.Use("en"); var again = new Model(); Check("the language is remembered", again.set.language == nl.id && Lang.Now.id == nl.id); Lang.Remove(nl); again.Speak(""); Check("a language can be removed", Lang.All.Count == had - 1 && Lang.Now.file == null); again.Speak("en"); again.Save();
         b1.AtLogin = true; bool on = b1.AtLogin; b1.AtLogin = false; Check("opens at sign-in, and can be turned off", on && !b1.AtLogin);
         Check("update tags read as versions", Updater.Parse("v1.4.3-id").ToString(3) == "1.4.3" && Updater.Parse("nonsense") == null && Updater.Newer("v99.0.0") && !Updater.Newer("v0.0.1"));
-        { string a1 = Updater.AsideName(@"D:\x\Meow Cursor.exe"), a2 = Updater.AsideName(@"D:\x\Meow Cursor.exe");
-          Check("update aside names are unique and recognised", a1 != a2 && Updater.IsAside(@"D:\x\Meow Cursor.exe", a1) && Updater.IsAside(@"D:\x\Meow Cursor.exe", @"D:\x\Meow Cursor.exe.old") && !Updater.IsAside(@"D:\x\Meow Cursor.exe", @"D:\x\Meow Cursor.exe.config.old-1")); }
+        { string asideA = Updater.AsideName(@"D:\x\Meow Cursor.exe"), asideB = Updater.AsideName(@"D:\x\Meow Cursor.exe");
+          Check("update aside names are unique and recognised", asideA != asideB && Updater.IsAside(@"D:\x\Meow Cursor.exe", asideA) && Updater.IsAside(@"D:\x\Meow Cursor.exe", @"D:\x\Meow Cursor.exe.old") && !Updater.IsAside(@"D:\x\Meow Cursor.exe", @"D:\x\Meow Cursor.exe.config.old-1")); }
         Check("stale config and asides are recognised, the exe is not", Updater.IsStale(@"D:\x\Meow Cursor.exe", @"D:\x\Meow Cursor.exe.config") && Updater.IsStale(@"D:\x\Meow Cursor.exe", @"D:\x\Meow Cursor.exe.config.old") && Updater.IsStale(@"D:\x\Meow Cursor.exe", @"D:\x\Meow Cursor.exe.old-20270101-abcd") && !Updater.IsStale(@"D:\x\Meow Cursor.exe", @"D:\x\Meow Cursor.exe") && !Updater.IsStale(@"D:\x\Meow Cursor.exe", @"D:\x\Meow Cursor.exe.config.bak"));
         // Pointer modes: animal full (no dot), small dot to chase, normal arrow.
         // Dot distance: soft leash behind the travel direction, dot stays visible.
