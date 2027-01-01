@@ -137,6 +137,17 @@ static class SelfTest
         Check("dot distance 0 glues on like before", f.gap < 45, f.gap);
         f = Fresh(); f.dotMode = true; f.dotDistance = 140; { double mx2 = 500; for (int i = 0; i < 300; i++) { mx2 = 500 + 3.2 * i; f.step(1 / 60.0, At(mx2, 500)); } Go(6, f, (t, i) => At(mx2, 500)); }
         Check("dot distance full is really far", f.gap > 170, f.gap);
+        // Dragging a file in dot mode: come to the pointer and push attached,
+        // however far the dot distance is set (web Playground parity, v1.6.8).
+        f = Fresh(); f.dotMode = true; f.dotDistance = 140;
+        Go(2, f, (t, i) => { var m = At(700 + 240 * t, 500); m.left = true; m.leftClicks = i == 0 ? 1 : 0; return m; });
+        Check("left drag comes to the pointer and pushes attached", f.gap < 60 && f.anim.act == Act.drag, $"gap {f.gap:0} act {f.anim.act}");
+        f = Fresh(); f.dotMode = true; f.dotDistance = 140;
+        Go(2, f, (t, i) => { var m = At(700 + 240 * t, 500); m.right = true; m.rightClicks = i == 0 ? 1 : 0; return m; });
+        Check("right drag comes to the pointer and pulls attached", f.gap < 60 && f.anim.act == Act.drag, $"gap {f.gap:0} act {f.anim.act}");
+        { double relStep = 0; var relPrev = f.pos;
+          for (int i = 0; i < 120; i++) { f.step(1 / 60.0, At(1180, 500)); relStep = Math.Max(relStep, M.hypot(f.pos.x - relPrev.x, f.pos.y - relPrev.y)); relPrev = f.pos; }
+          Check("drag release settles without a leap", relStep < 12, $"step {relStep:0.0}"); }
         f = Fresh(); f.dotMode = true; var gaps = new List<double>(); var pts = new List<P2>();
         for (int i = 0; i < 110; i++) { f.step(1 / 60.0, At(300 + 5 * i, 500)); pts.Add(f.pos); gaps.Add(f.gap); }
         for (int i = 0; i < 110; i++) { f.step(1 / 60.0, At(850, 500 + 5 * i)); pts.Add(f.pos); gaps.Add(f.gap); }

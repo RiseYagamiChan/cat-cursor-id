@@ -143,6 +143,13 @@ enum SelfTest {
         for i in 0..<300 { mx2 = 500 + 3.2 * Double(i); f.step(1 / 60.0, at(CGFloat(mx2), 500)) }
         _ = run(6, f) { _, _ in at(CGFloat(mx2), 500) }
         check("dot distance full is really far", f.gap > 170, "gap \(Int(f.gap))")
+        // Dragging a file in dot mode: come to the pointer and push attached (v1.6.8).
+        f = fresh(); f.dotMode = true; f.dotDistance = 140
+        _ = run(2, f) { t, i in var m = at(CGFloat(700 + 240 * t), 500); m.left = true; m.leftClicks = i == 0 ? 1 : 0; return m }
+        check("left drag comes to the pointer and pushes attached", f.gap < 60 && f.anim.act == .drag, "gap \(Int(f.gap)) act \(f.anim.act)")
+        f = fresh(); f.dotMode = true; f.dotDistance = 140
+        _ = run(2, f) { t, i in var m = at(CGFloat(700 + 240 * t), 500); m.right = true; m.rightClicks = i == 0 ? 1 : 0; return m }
+        check("right drag comes to the pointer and pulls attached", f.gap < 60 && f.anim.act == .drag, "gap \(Int(f.gap)) act \(f.anim.act)")
         f = fresh(); f.dotMode = true; var gaps: [Double] = []; var pts: [CGPoint] = []
         for i in 0..<110 { f.step(1 / 60.0, at(CGFloat(300 + 5 * i), 500)); pts.append(f.pos); gaps.append(Double(f.gap)) }
         for i in 0..<110 { f.step(1 / 60.0, at(850, CGFloat(500 + 5 * i))); pts.append(f.pos); gaps.append(Double(f.gap)) }

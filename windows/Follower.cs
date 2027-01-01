@@ -47,7 +47,7 @@ sealed class Follower
     public double calm; double playFrom = 12, playFor = 15;   // calm: no mouse and no keyboard
     public double shrink = 1, idle, gap;
     public Act? cue;                    // set for the one frame where a move with a sound begins
-    P2? last, trail, downAt;            // trail: dragged behind the pointer like a leash, so the cat faces where it is going
+    P2? last, trail, downAt, rightDownAt; bool wasDragging;            // trail: dragged behind the pointer like a leash, so the cat faces where it is going
     double velocity, scrollIdle = 9, dirX, runX, runStart, clock, cooldown, nextStretch = 14;
     float wanted = -2.3f; bool dragging, recovering, catchUp, petting; double catchUpT, petUntil;   // catchUp: running back after a dizzy spell or a purr, at normal run speed   // recovering: dizzy from a hard shake, then getting up   // petting: enjoying being stroked, stays put until petUntil
     readonly List<(double at, double speed)> reversals = new List<(double, double)>();
@@ -95,13 +95,26 @@ sealed class Follower
         // Heading is decided below, once the goal is known: face where the body
         // is actually going (the original trail feel). Facing the pointer while
         // the goal lay the other way made it walk backwards on a reversal.
+        // Dragging something (left or right hold + move, e.g. a file): the
+        // animal comes straight to the pointer and pushes/pulls attached,
+        // like the web Playground file drag -- the dot-distance leash must
+        // not hold it behind. Release: leash restarts from where it stands.
+        if (m.leftClicks > 0) downAt = m.p;
+        if (m.rightClicks > 0) rightDownAt = m.p;
+        if (!m.left) downAt = null;
+        if (!m.right) rightDownAt = null;
+        dragging = (downAt is P2 dl && hypot(m.p.x - dl.x, m.p.y - dl.y) > 6)
+                || (rightDownAt is P2 dr && hypot(m.p.x - dr.x, m.p.y - dr.y) > 6);
+        if (!dragging && wasDragging && dotMode && dotDistance > 0)
+        { softGoal = pos; leashLen = Math.Max(leashLen, hypot(m.p.x - pos.x, m.p.y - pos.y)); }
+        wasDragging = dragging;
         double sens = Math.Max(0.25, Math.Min(3, sensitivity));
         mouseSpeed += (moved / Math.Max(dt, 0.001) - mouseSpeed) * (1 - Math.Exp(-6 * dt));
         // Dot distance, the original repo's way: a trail point dragged behind
         // the pointer. It only moves when the pointer pulls it past the chosen
         // distance, so on a reversal it stays put, the pointer passes the cat,
         // then drags it the other way -- no goal swinging round the pointer.
-        if (dotMode && dotDistance > 0)
+        if (dotMode && dotDistance > 0 && !dragging)
         {
             double breathe = idle > 0.35 ? 1 + 0.045 * Math.Sin(clock * 1.7 + pers.rate * 2) : 1;
             double closeness = animal == Animal.dog ? 0.92 : animal == Animal.bear ? 1.08 : 1;
@@ -114,7 +127,7 @@ sealed class Follower
             if (td > leashLen && td > 0.001) sg = new P2(m.p.x - tx / td * leashLen, m.p.y - ty / td * leashLen);
             softGoal = sg;
         }
-        else { softGoal = null; leashLen = 0; velX = 0; velY = 0; }
+        else if (!dragging) { softGoal = null; leashLen = 0; velX = 0; velY = 0; } else softGoal = null;
         // Goal: paws on the trail point (dot mode) or on the pointer (original).
         double GoalX() { var gg = Rig.ProjectGround(cos(anim.heading) * 33, sin(anim.heading) * 33); return softGoal?.x ?? m.p.x - gg.x * k + (m.pull ? Math.Cos(m.pullAngle) * 26 * k : 0); }
         double GoalY() { var gg = Rig.ProjectGround(cos(anim.heading) * 33, sin(anim.heading) * 33); return softGoal?.y ?? m.p.y - (gg.y * k - 1) + (m.pull ? Math.Sin(m.pullAngle) * 0.62 * 26 * k : 0); }
@@ -125,7 +138,7 @@ sealed class Follower
         {
             if (m.pull && err < 60 * k) wanted = (float)(m.pullAngle + Math.PI);   // pulling the edge: paws grip it, body leans away
             else if (err > 9 * k) wanted = (float)Math.Atan2(ey / 0.62, ex);
-            else if (m.ready || dotMode && dotDistance > 0) wanted = (float)Math.Atan2(to.y / 0.62, to.x);   // settled: face the dot / clickable thing
+            else if (m.ready || dragging || dotMode && dotDistance > 0) wanted = (float)Math.Atan2(to.y / 0.62, to.x);   // settled: face the dot / clickable thing
             else if (idle > 0.35 && !m.left) wanted = cos(wanted) <= 0 ? -2.35f : -0.8f;   // settle facing the viewer
         }
         bool locked = (act == Act.fall || act == Act.purr) && (!anim.finished || petting);
@@ -133,7 +146,7 @@ sealed class Follower
         {
             float turn = wrapAngle(wanted - anim.heading);
             // Turn around through the front, so the face stays in view.
-            if (!(dotMode && dotDistance > 0 && err > 9 * k) && abs(turn) > 2.2f && sin(wanted) < 0.4f && sin(anim.heading + turn / 2) > 0.1f) turn -= turn > 0 ? 2 * PI : -2 * PI;
+            if (!((dotMode && dotDistance > 0 || dragging) && err > 9 * k) && abs(turn) > 2.2f && sin(wanted) < 0.4f && sin(anim.heading + turn / 2) > 0.1f) turn -= turn > 0 ? 2 * PI : -2 * PI;
             float maxTurn = (float)(dt * 26 * pers.turn), now = clamp(turn * (float)(1 - Math.Exp(-32 * pers.turn * dt)), -maxTurn, maxTurn);
             anim.heading = wrapAngle(anim.heading + now);
             anim.turnRate += (now / (float)dt - anim.turnRate) * (float)(1 - Math.Exp(-34 * dt));
@@ -141,7 +154,7 @@ sealed class Follower
         else anim.turnRate = 0;
         ex = GoalX() - pos.x; ey = GoalY() - pos.y; err = hypot(ex, ey);
         double fade = Math.Max(0, Math.Min(1, (3 - sens) / 2.25));   // personality fades out as sensitivity rises, so at full the animal is glued to the pointer exactly as before
-        if (pers.zigzag > 0 && err > 0)
+        if (pers.zigzag > 0 && err > 0 && !dragging)
         {
             // A fox weaves: the goal sways sideways while it runs, settling back onto the pointer as it arrives.
             double sway = Math.Sin(clock * 8.5) * 9 * k * pers.zigzag * fade * Math.Max(0, Math.Min(1, velocity / 260)) * Math.Max(0, Math.Min(1, err / (50 * k)));
@@ -170,7 +183,7 @@ sealed class Follower
                     f = Math.Min(f, maxStep / Math.Max(err, 1));
                 }
             }
-            if (dotMode && dotDistance > 0)
+            if (dotMode && dotDistance > 0 || dragging)
             {
                 // Continuous velocity with a run-speed cap: the body can never
                 // jump to a swung goal in one frame, however hard the flick.
@@ -189,8 +202,6 @@ sealed class Follower
 
         // Pick the move, most urgent first.
         anim.held = m.left || m.right || m.other;
-        if (m.leftClicks > 0) downAt = m.p;
-        if (!m.left) { downAt = null; dragging = false; } else if (downAt is P2 d && hypot(m.p.x - d.x, m.p.y - d.y) > 6) dragging = true;
         scrollIdle = m.scroll != 0 ? 0 : scrollIdle + dt;
         bool moving = unit > 26 || err > 9 * k;
         void Hit(Act a) { anim.play(a, true); cue = a; }
@@ -208,7 +219,7 @@ sealed class Follower
         else if (m.leftClicks > 0) Hit(Act.leftPaw);
         else if (m.rightClicks > 0) Hit(Act.rightPaw);
         else if (m.otherClicks > 0) Hit(Act.bothPaws);
-        else if (dragging) anim.play(Act.drag);
+        else if (dragging) anim.play(err > 30 * k ? (unit > (act == Act.run ? pers.runKeep : pers.runAt) ? Act.run : Act.walk) : Act.drag);   // far: run to the pointer first; attached: push/pull pose
         else if (m.pull && !moving) anim.play(Act.drag);   // menarik pinggir: held pull pose, oriented to the edge
         else if (m.ready && !moving) anim.play(Act.drag);   // siap mendorong: same held push pose as left-click hold, while hovering clickable/text
         else if (m.volume is float v)
@@ -238,5 +249,5 @@ sealed class Follower
         if (m.scroll != 0) anim.rollSpeed = clamp((float)Math.Abs(m.scroll) * 1.1f + 4, 4, 16) * (m.scroll > 0 ? -1 : 1);
         anim.step((float)dt);
     }
-    public void jump(P2 p) { pos = p; last = p; trail = null; recovering = false; catchUp = false; petting = false; softGoal = null; leashLen = 0; mouseSpeed = 0; velX = 0; velY = 0; }
+    public void jump(P2 p) { pos = p; last = p; trail = null; recovering = false; catchUp = false; petting = false; softGoal = null; leashLen = 0; mouseSpeed = 0; velX = 0; velY = 0; dragging = false; wasDragging = false; downAt = null; rightDownAt = null; }
 }

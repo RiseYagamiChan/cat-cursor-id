@@ -48,7 +48,7 @@ final class Follower {
     private var trail: CGPoint?           // dragged behind the pointer like a leash, so the cat faces where it is going
     private var velocity = 0.0
     private var wanted: Float = -2.3
-    private var downAt: CGPoint?, dragging = false, recovering = false, catchUp = false, catchUpT = 0.0, petting = false, petUntil = 0.0, scrollIdle: Double = 9   // catchUp: running back after a dizzy spell or a purr, at normal run speed   // petting: enjoying being stroked, stays put until petUntil
+    private var downAt: CGPoint?, rightDownAt: CGPoint?, dragging = false, wasDragging = false, recovering = false, catchUp = false, catchUpT = 0.0, petting = false, petUntil = 0.0, scrollIdle: Double = 9   // catchUp: running back after a dizzy spell or a purr, at normal run speed   // petting: enjoying being stroked, stays put until petUntil
     private var reversals: [(at: Double, speed: Double)] = [], dirX: CGFloat = 0, runX: CGFloat = 0, runStart: Double = 0
     private var clock: Double = 0, cooldown: Double = 0, nextStretch = 14.0
     private(set) var calm: Double = 0
@@ -101,12 +101,25 @@ final class Follower {
         // Heading decided below once the goal is known: face where the body is
         // actually going. Facing the pointer while the goal lay the other way
         // made it walk backwards on a reversal.
+        // Dragging something (left or right hold + move, e.g. a file): come
+        // straight to the pointer and push/pull attached, like the web
+        // Playground file drag -- the dot leash must not hold it behind.
+        if m.leftClicks > 0 { downAt = m.p }
+        if m.rightClicks > 0 { rightDownAt = m.p }
+        if !m.left { downAt = nil }
+        if !m.right { rightDownAt = nil }
+        dragging = (downAt.map { hypot(m.p.x - $0.x, m.p.y - $0.y) > 6 } ?? false)
+                || (rightDownAt.map { hypot(m.p.x - $0.x, m.p.y - $0.y) > 6 } ?? false)
+        if !dragging, wasDragging, dotMode, dotDistance > 0 {
+            softGoal = pos; leashLen = max(leashLen, Double(hypot(m.p.x - pos.x, m.p.y - pos.y)))
+        }
+        wasDragging = dragging
         let sens = min(3, max(0.25, sensitivity))
         mouseSpeed += (Double(moved) / max(dt, 0.001) - mouseSpeed) * (1 - exp(-6 * dt))
         // Dot distance, the original repo's way: a trail point dragged behind
         // the pointer; on a reversal it stays, the pointer passes the cat,
         // then drags it the other way -- no goal swinging round the pointer.
-        if dotMode, dotDistance > 0 {
+        if dotMode, dotDistance > 0, !dragging {
             let breathe = idle > 0.35 ? 1 + 0.045 * sin(clock * 1.7 + pers.rate * 2) : 1
             let closeness = animal == .dog ? 0.92 : animal == .bear ? 1.08 : 1
             let distFrac = min(140, max(0, dotDistance)) / 140
@@ -117,7 +130,7 @@ final class Follower {
             let tx = m.p.x - sg.x, ty = m.p.y - sg.y, td = hypot(tx, ty)
             if td > CGFloat(leashLen), td > 0.001 { sg = CGPoint(x: m.p.x - tx / td * CGFloat(leashLen), y: m.p.y - ty / td * CGFloat(leashLen)) }
             softGoal = sg
-        } else { softGoal = nil; leashLen = 0; velX = 0; velY = 0 }
+        } else if !dragging { softGoal = nil; leashLen = 0; velX = 0; velY = 0 } else { softGoal = nil }
         func goalPoint() -> CGPoint { let q = paw(anim.heading); var g = softGoal ?? CGPoint(x: m.p.x - q.x, y: m.p.y - q.y)
             if m.pull { g.x += CGFloat(cos(m.pullAngle) * 26 * Double(k)); g.y += CGFloat(sin(m.pullAngle) * 0.62 * 26 * Double(k)) }; return g }
         var goal = goalPoint()
@@ -125,21 +138,21 @@ final class Follower {
         if act != .fall, act != .purr {
             if m.pull, err < 60 * k { wanted = Float(m.pullAngle + .pi) }
             else if err > 9 * k { wanted = atan2(Float(ey) / 0.62, Float(ex)) }
-            else if m.ready || dotMode && dotDistance > 0 { wanted = atan2(Float(to.y) / 0.62, Float(to.x)) }
+            else if m.ready || dragging || dotMode && dotDistance > 0 { wanted = atan2(Float(to.y) / 0.62, Float(to.x)) }
             else if idle > 0.35, !m.left { wanted = cos(wanted) <= 0 ? -2.35 : -0.8 }
         }
         let locked = (act == .fall || act == .purr) && (!anim.finished || petting)
         if !locked {
             var turn = wrapAngle(wanted - anim.heading)
             // Turn around through the front, so the face stays in view.
-            if !(dotMode && dotDistance > 0 && err > 9 * k), abs(turn) > 2.2, sin(wanted) < 0.4, sin(anim.heading + turn / 2) > 0.1 { turn -= turn > 0 ? 2 * .pi : -2 * .pi }
+            if !((dotMode && dotDistance > 0 || dragging) && err > 9 * k), abs(turn) > 2.2, sin(wanted) < 0.4, sin(anim.heading + turn / 2) > 0.1 { turn -= turn > 0 ? 2 * .pi : -2 * .pi }
             let maxTurn = Float(dt * 26 * pers.turn), now = max(-maxTurn, min(maxTurn, turn * Float(1 - exp(-32 * pers.turn * dt))))
             anim.heading = wrapAngle(anim.heading + now)
             anim.turnRate += (now / Float(dt) - anim.turnRate) * Float(1 - exp(-34 * dt))
         } else { anim.turnRate = 0 }
         goal = goalPoint(); ex = goal.x - pos.x; ey = goal.y - pos.y; err = hypot(ex, ey)
         let fade = min(1, max(0, (3 - sens) / 2.25))   // personality fades out as sensitivity rises, so at full the animal is glued to the pointer exactly as before
-        if pers.zigzag > 0, err > 0 {
+        if pers.zigzag > 0, err > 0, !dragging {
             // A fox weaves: the goal sways sideways while it runs, settling back onto the pointer as it arrives.
             let sway = sin(clock * 8.5) * 9 * Double(k) * pers.zigzag * fade * min(1, max(0, velocity / 260)) * min(1, max(0, Double(err) / (50 * Double(k))))
             ex += CGFloat(-sin(anim.heading)) * CGFloat(sway); ey += CGFloat(cos(anim.heading) * 0.62) * CGFloat(sway); err = hypot(ex, ey)
@@ -164,7 +177,7 @@ final class Follower {
                     f = min(f, CGFloat(maxStep) / max(err, 1))
                 }
             }
-            if dotMode, dotDistance > 0 {
+            if dotMode && dotDistance > 0 || dragging {
                 var dvx = Double(ex * f) / dt, dvy = Double(ey * f) / dt
                 let dv = hypot(dvx, dvy), cap = (650 + 380 * sens) * Double(k) * (0.7 + 0.3 * pers.rate)
                 if dv > cap, dv > 0.001 { dvx *= cap / dv; dvy *= cap / dv }
@@ -178,8 +191,7 @@ final class Follower {
 
         // Pick the move, most urgent first.
         anim.held = m.left || m.right || m.other
-        if m.leftClicks > 0 { downAt = m.p }
-        if !m.left { downAt = nil; dragging = false } else if let d = downAt, hypot(m.p.x - d.x, m.p.y - d.y) > 6 { dragging = true }
+
         scrollIdle = m.scroll != 0 ? 0 : scrollIdle + dt
         let moving = unit > 26 || err > 9 * k
         if recovering, act == .wake, anim.finished { recovering = false; catchUp = true; catchUpT = 0 }   // back on its feet: run back to the pointer below
@@ -195,7 +207,7 @@ final class Follower {
         else if m.leftClicks > 0 { anim.play(.leftPaw, restart: true); cue = .leftPaw }
         else if m.rightClicks > 0 { anim.play(.rightPaw, restart: true); cue = .rightPaw }
         else if m.otherClicks > 0 { anim.play(.bothPaws, restart: true); cue = .bothPaws }
-        else if dragging { anim.play(.drag) }
+        else if dragging { anim.play(err > 30 * k ? (unit > (act == .run ? CGFloat(pers.runKeep) : CGFloat(pers.runAt)) ? .run : .walk) : .drag) }   // far: run to the pointer; attached: push/pull pose
         else if m.pull, !moving { anim.play(.drag) }   // menarik pinggir: held pull pose, oriented to the edge
         else if m.ready, !moving { anim.play(.drag) }   // siap mendorong: held push pose while hovering clickable/text
         else if let v = m.volume {
@@ -224,5 +236,5 @@ final class Follower {
         if m.scroll != 0 { anim.rollSpeed = max(4, min(16, Float(abs(m.scroll)) * 1.1 + 4)) * (m.scroll > 0 ? -1 : 1) }
         anim.step(Float(dt))
     }
-    func jump(to p: CGPoint) { pos = p; last = p; trail = nil; recovering = false; catchUp = false; petting = false; softGoal = nil; leashLen = 0; mouseSpeed = 0; velX = 0; velY = 0 }
+    func jump(to p: CGPoint) { pos = p; last = p; trail = nil; recovering = false; catchUp = false; petting = false; softGoal = nil; leashLen = 0; mouseSpeed = 0; velX = 0; velY = 0; dragging = false; wasDragging = false; downAt = nil; rightDownAt = nil }
 }
