@@ -46,6 +46,7 @@ jobs:
           - Kalau thread hewan gagal di tengah jalan, sekarang dia restart sendiri dalam 1 detik, tidak lagi hilang sampai dimatikan-dinyalakan manual
           - Hewan yang minggir saat mengetik sekarang balik sendiri setelah 2,5 detik berhenti mengetik, walaupun mouse tidak bergerak
           - Ikon tray dipastikan tampil lagi setelah restart Explorer/update
+          - Slider "Jarak hewan dari titik" di posisi penuh sekarang benar-benar jauh (sebelumnya cuma sedikit lebih jauh dari posisi tengah); ujung atas slider diperlebar, posisi tengah hampir sama seperti sebelumnya
 
           Cara pakai: download Meow-Cursor-Windows.zip, extract, jalankan Meow Cursor.exe (satu file saja).
           Windows mungkin menampilkan peringatan karena aplikasinya belum ditandatangani: klik More info lalu Run anyway.
