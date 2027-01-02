@@ -51,7 +51,7 @@ sealed class Follower
     public Act? cue;                    // set for the one frame where a move with a sound begins
     P2? last, trail, downAt, rightDownAt; bool wasDragging;            // trail: dragged behind the pointer like a leash, so the cat faces where it is going
     double velocity, scrollIdle = 9, dirX, runX, runStart, clock, cooldown, nextStretch = 14;
-    float wanted = -2.3f; bool dragging, recovering, catchUp, petting; double catchUpT, petUntil;   // catchUp: running back after a dizzy spell or a purr, at normal run speed   // recovering: dizzy from a hard shake, then getting up   // petting: enjoying being stroked, stays put until petUntil
+    float wanted = -2.3f; bool dragging, recovering, catchUp, petting, turningWalk, turnLatch; double catchUpT, petUntil;   // turningWalk: big slow turn, feet step visibly   // catchUp: running back after a dizzy spell or a purr, at normal run speed   // recovering: dizzy from a hard shake, then getting up   // petting: enjoying being stroked, stays put until petUntil
     readonly List<(double at, double speed, double amp)> reversals = new List<(double, double, double)>();
     double mouseSpeed, leashLen, velX, velY; float turnVel;   // heading angular velocity: eases in/out like the original, never constant-rate stiff
     P2? softGoal;   // trail point dragged behind the dot (the original repo's trail, stretched to the chosen distance)
@@ -153,12 +153,18 @@ sealed class Follower
             // Turn around through the front, so the face stays in view.
             if (abs(turn) > 2.2f && sin(wanted) < 0.4f && sin(anim.heading + turn / 2) > 0.1f) turn -= turn > 0 ? 2 * PI : -2 * PI;
             // Original turn: exponential smoothing 18/s, cap 15 rad/s.
-            float maxTurn = (float)(dt * 15 * pers.turn);
-            float now = clamp(turn * (float)(1 - Math.Exp(-18 * pers.turn * dt)), -maxTurn, maxTurn);
+            // Only a big turn at a slow, nearby pointer eases slower so
+            // the walking steps show; fast sweeps keep the original turn.
+            if (abs(turn) > 0.5f && mouseSpeed < 350 && err < 70 * k && !dragging && !m.ready && !m.pull) turnLatch = true;
+            if (abs(turn) < 0.12f || mouseSpeed >= 700 || dragging || m.ready || m.pull) turnLatch = false;
+            bool slowTurn = turnLatch;
+            turningWalk = (turnLatch || abs(turn) > 0.35f) && !dragging && !m.ready && !m.pull;
+            float maxTurn = (float)(dt * (slowTurn ? 6 : 15) * pers.turn);
+            float now = clamp(turn * (float)(1 - Math.Exp(-(slowTurn ? 8 : 18) * pers.turn * dt)), -maxTurn, maxTurn);
             anim.heading = wrapAngle(anim.heading + now);
             anim.turnRate += (now / (float)dt - anim.turnRate) * (float)(1 - Math.Exp(-20 * dt));
         }
-        else anim.turnRate = 0;
+        else { anim.turnRate = 0; turningWalk = false; turnLatch = false; }
         ex = GoalX() - pos.x; ey = GoalY() - pos.y; err = hypot(ex, ey);
         double fade = fullCat ? 0 : Math.Max(0, Math.Min(1, (3 - sens) / 2.25));   // full-cat: no personality sway off the pointer; else fades out as sensitivity rises
         if (pers.zigzag > 0 && err > 0 && !dragging)
@@ -228,7 +234,7 @@ sealed class Follower
         }
         else if (act.Duration() != null && !anim.finished && !(moving && (act == Act.stretch || act == Act.wake) && dist > 70 * k)) { }
         else if (scrollIdle < 0.32 && (Math.Abs(m.scroll) > 0 || act == Act.roll)) { if (act != Act.roll) cue = Act.roll; anim.play(Act.roll); }
-        else if (moving)
+        else if (moving || turningWalk)
         {
             if (act == Act.sleep && anim.t > 3 && dist < 90 * k) anim.play(Act.wake);
             else anim.play(unit > (act == Act.run ? pers.runKeep : pers.runAt) ? Act.run : Act.walk);
@@ -244,7 +250,7 @@ sealed class Follower
         else if (idle > pers.sitAfter) { if (idle > nextStretch) { nextStretch = idle + random(14, 24) * pers.stretch; anim.play(Act.stretch, true); } else anim.play(Act.sit); }
         else anim.play(Act.idle);
 
-        anim.gait = (m.ready || m.pull) && anim.act == Act.drag && !dragging ? 0.12f : (float)(pers.gait * (anim.act == Act.run ? Math.Min(3.4, Math.Max(2, unit / 120)) : Math.Min(2.6, Math.Max(1.1, unit / 55))));   // original gait; ready-push holds still
+        anim.gait = (m.ready || m.pull) && anim.act == Act.drag && !dragging ? 0.12f : (float)(pers.gait * (anim.act == Act.run ? Math.Min(3.4, Math.Max(2, unit / 120)) : Math.Min(2.6, Math.Max(turningWalk && anim.act == Act.walk ? 1.6 : 1.1, unit / 55))));   // original gait; turning steps stay visible
         if (m.scroll != 0) anim.rollSpeed = clamp((float)Math.Abs(m.scroll) * 1.1f + 4, 4, 16) * (m.scroll > 0 ? -1 : 1);
         anim.step((float)dt);
     }

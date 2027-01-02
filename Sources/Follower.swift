@@ -50,6 +50,7 @@ final class Follower {
     private var trail: CGPoint?           // dragged behind the pointer like a leash, so the cat faces where it is going
     private var velocity = 0.0
     private var wanted: Float = -2.3
+    private var turningWalk = false, turnLatch = false   // big slow turn, feet step visibly
     private var downAt: CGPoint?, rightDownAt: CGPoint?, dragging = false, wasDragging = false, recovering = false, catchUp = false, catchUpT = 0.0, petting = false, petUntil = 0.0, scrollIdle: Double = 9   // catchUp: running back after a dizzy spell or a purr, at normal run speed   // petting: enjoying being stroked, stays put until petUntil
     private var reversals: [(at: Double, speed: Double, amp: Double)] = [], dirX: CGFloat = 0, runX: CGFloat = 0, runStart: Double = 0
     private var clock: Double = 0, cooldown: Double = 0, nextStretch = 14.0
@@ -147,11 +148,17 @@ final class Follower {
         if !locked {
             var turn = wrapAngle(wanted - anim.heading)
             if abs(turn) > 2.2, sin(wanted) < 0.4, sin(anim.heading + turn / 2) > 0.1 { turn -= turn > 0 ? 2 * .pi : -2 * .pi }
-            let maxTurn = Float(dt * 15 * pers.turn)
-            let now = max(-maxTurn, min(maxTurn, turn * Float(1 - exp(-18 * pers.turn * dt))))
+            // Only a big turn at a slow, nearby pointer eases slower so
+            // the walking steps show; fast sweeps keep the original turn.
+            if abs(turn) > 0.5, mouseSpeed < 350, err < 70 * k, !dragging, !m.ready, !m.pull { turnLatch = true }
+            if abs(turn) < 0.12 || mouseSpeed >= 700 || dragging || m.ready || m.pull { turnLatch = false }
+            let slowTurn = turnLatch
+            turningWalk = (turnLatch || abs(turn) > 0.35) && !dragging && !m.ready && !m.pull
+            let maxTurn = Float(dt * (slowTurn ? 6 : 15) * pers.turn)
+            let now = max(-maxTurn, min(maxTurn, turn * Float(1 - exp(-(slowTurn ? 8 : 18) * pers.turn * dt))))
             anim.heading = wrapAngle(anim.heading + now)
             anim.turnRate += (now / Float(dt) - anim.turnRate) * Float(1 - exp(-20 * dt))
-        } else { anim.turnRate = 0 }
+        } else { anim.turnRate = 0; turningWalk = false; turnLatch = false }
         goal = goalPoint(); ex = goal.x - pos.x; ey = goal.y - pos.y; err = hypot(ex, ey)
         let fade = fullCat ? 0 : min(1, max(0, (3 - sens) / 2.25))   // full-cat: no personality sway off the pointer
         if pers.zigzag > 0, err > 0, !dragging {
@@ -216,7 +223,7 @@ final class Follower {
         }
         else if act.duration != nil, !anim.finished, !(moving && (act == .stretch || act == .wake) && dist > 70 * k) { }
         else if scrollIdle < 0.32, abs(m.scroll) > 0 || act == .roll { if act != .roll { cue = .roll }; anim.play(.roll) }
-        else if moving {
+        else if moving || turningWalk {
             if act == .sleep, anim.t > 3, dist < 90 * k { anim.play(.wake) }
             else { anim.play(unit > (act == .run ? CGFloat(pers.runKeep) : CGFloat(pers.runAt)) ? .run : .walk) }
         }
@@ -230,7 +237,7 @@ final class Follower {
         else if idle > pers.sitAfter { if idle > nextStretch { nextStretch = idle + .random(in: 14...24) * pers.stretch; anim.play(.stretch, restart: true) } else { anim.play(.sit) } }
         else { anim.play(.idle) }
 
-        anim.gait = (m.ready || m.pull) && anim.act == .drag && !dragging ? 0.12 : Float(pers.gait) * (anim.act == .run ? Float(min(3.4, max(2, unit / 120))) : Float(min(2.6, max(1.1, unit / 55))))
+        anim.gait = (m.ready || m.pull) && anim.act == .drag && !dragging ? 0.12 : Float(pers.gait) * (anim.act == .run ? Float(min(3.4, max(2, unit / 120))) : Float(min(2.6, max(turningWalk && anim.act == .walk ? 1.6 : 1.1, unit / 55))))
         if m.scroll != 0 { anim.rollSpeed = max(4, min(16, Float(abs(m.scroll)) * 1.1 + 4)) * (m.scroll > 0 ? -1 : 1) }
         anim.step(Float(dt))
     }
