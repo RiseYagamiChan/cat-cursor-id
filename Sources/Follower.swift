@@ -165,7 +165,7 @@ final class Follower {
         let pullIn: CGFloat = (recovering && (act == .fall || act == .wake)) || (petting && act == .purr) ? 0 : locked && act == .fall ? max(0, 1 - 90 / max(err, 1)) : 1
         if pullIn > 0 {
             let sensRate = sens <= 1 ? pow(sens, 0.8) : pow(sens, 2.6)
-            var f = CGFloat(1 - exp(-(m.left ? 22.0 : 11.0) * sensRate * (1 + (pers.rate - 1) * fade) * dt)) * pullIn
+            var f = CGFloat(1 - exp(-(m.left ? 52.0 : 26.0) * sensRate * (1 + (pers.rate - 1) * fade) * dt)) * pullIn
             if catchUp {
                 if err <= 24 * k { catchUp = false }
                 else {

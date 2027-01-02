@@ -173,7 +173,7 @@ sealed class Follower
         if (pullIn > 0)
         {
             double sensRate = sens <= 1 ? Math.Pow(sens, 0.8) : Math.Pow(sens, 2.6);   // sens 1 = original 11/s; full = glued exact
-            double rate = (m.left ? 22.0 : 11.0) * sensRate * (1 + (pers.rate - 1) * fade);
+            double rate = (m.left ? 52.0 : 26.0) * sensRate * (1 + (pers.rate - 1) * fade);
             double f = (1 - Math.Exp(-rate * dt)) * pullIn;
             if (catchUp)
             {
