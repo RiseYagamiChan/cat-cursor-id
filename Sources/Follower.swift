@@ -37,6 +37,7 @@ final class Follower {
     var sensitivity: Double = 1           // mouse response: 0.25 slow .. 3 instant
     var dotMode = false                   // arrow is a small dot the animal chases
     var fullCat = false                   // animal IS the mouse: glued exact, no delay, any sensitivity
+    var glued: Bool { fullCat && !catchUp && !recovering && !petting }   // window may be shifted with the mouse between renders
     var dotDistance: Double = 72          // soft leash behind the dot, 0 = old glued-on behaviour .. 140 far
     var allowSleep = true
     var animal = Animal.cat   // whose personality moves it; set from the current style

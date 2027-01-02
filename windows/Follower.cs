@@ -41,6 +41,7 @@ sealed class Follower
     public double sensitivity = 1;      // mouse response: 0.25 slow .. 3 instant
     public bool dotMode;                // arrow is a small dot the animal chases
     public bool fullCat;                // animal IS the mouse: glued exact, no delay, any sensitivity
+    public bool Glued => fullCat && !catchUp && !recovering && !petting;   // window may be shifted with the mouse between renders
     public double dotDistance = 72;     // soft leash behind the dot, 0 = old glued-on behaviour .. 140 far
     public bool allowSleep = true;
     public Animal animal = Animal.cat;  // whose personality moves it; set from the current style

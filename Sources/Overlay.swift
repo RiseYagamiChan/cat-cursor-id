@@ -188,6 +188,12 @@ final class Overlay: NSObject {
         } else if win.frame.size != sz { win.setFrame(CGRect(origin: o, size: sz), display: false) }
         else if o != win.frame.origin { win.setFrameOrigin(o) }
         cat.render(follower.anim, model.current)
+        // The render took time and the mouse kept moving: shift the window
+        // onto the live pointer so the animal is never a frame behind.
+        if script == nil, follower.glued {
+            let live = NSEvent.mouseLocation
+            win.setFrameOrigin(CGPoint(x: win.frame.origin.x + live.x - m.p.x, y: win.frame.origin.y + live.y - m.p.y))
+        }
         power.step(dt, model.current, follower, k: q, alpha: win.alphaValue)
 
         dotWin.alphaValue = pointerMode == "dot" && script == nil ? 1 : 0   // the dot rides the pointer, the animal chases it

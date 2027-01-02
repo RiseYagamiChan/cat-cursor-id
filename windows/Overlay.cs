@@ -95,7 +95,7 @@ sealed class Overlay
                 Thread.Sleep(1000);
                 if (!stop && gen == generation) { thread = null; Start(); }
             }
-        }) { IsBackground = true, Name = "cat" };
+        }) { IsBackground = true, Name = "cat", Priority = ThreadPriority.AboveNormal };
         thread.SetApartmentState(ApartmentState.STA); thread.Start();
     }
     public void Stop() { generation++; if (thread == null) { SystemPointer.Restore(); return; } stop = true; if (Thread.CurrentThread != thread) thread.Join(3000); thread = null; HasYarn = false; SystemPointer.Restore(); }
@@ -112,6 +112,7 @@ sealed class Overlay
             Native.GetCursorPos(out var at); double S = Native.Scale(at), before = 0, slow = 1, raise = 0, fade = 1, scripted = 0;
             follower.jump(new P2(at.x / S + 60, -at.y / S + 30)); win.Canvas(8, 8).Clear(); win.Present(at.x, at.y, 0); win.Show(true);
             float? volume = SystemVolume.Read(), said = null; bool busy = false, ready = false, pull = false, menu = false; double pullAngle = 0; bool typing = false, away = false, shell = false, swapped = false, deaf = false; uint lastInput = 0; string pointer = ""; double lastTyped = -99;
+            int shownX = 0, shownY = 0; double shownAlpha = 0; bool haveShown = false; var shownMouse = at;   // last presented window spot + the mouse it was glued to
             var clock = System.Diagnostics.Stopwatch.StartNew();
             while (!stop)
             {
@@ -171,17 +172,40 @@ sealed class Overlay
                 if (fade > 0.01 || script != null)
                 {
                     var c = win.Canvas(w, h); Still.Live(c, follower.anim, model.Current, (float)z, (float)((left - x0) / z), (float)((y0 - bottom) / z));
-                    win.Present(left, bottom - h, fade * model.set.opacity); watch?.Invoke(scripted, c, follower);
+                    // The render took time and the mouse kept moving: re-sample
+                    // it now and shift the finished picture onto the live
+                    // pointer, so the animal is never a frame behind.
+                    if (script == null && follower.Glued && Native.GetCursorPos(out var live)) { left += live.x - at.x; bottom += live.y - at.y; at = live; }
+                    shownAlpha = fade * model.set.opacity;
+                    win.Present(left, bottom - h, shownAlpha); watch?.Invoke(scripted, c, follower);
                 }
-                else win.Present(left, bottom - h, 0);
+                else { shownAlpha = 0; win.Present(left, bottom - h, 0); }
+                shownX = left; shownY = bottom - h; shownMouse = at; haveShown = true;
                 yarn.Step(dt, at, m.left, S); HasYarn = yarn.Present;
 
                 // Napping costs next to nothing: drop the frame rate when little is happening.
                 bool quiet = follower.idle > 1.5 && M.hypot(follower.pos.x - was.x, follower.pos.y - was.y) < 0.05 && !yarn.Moving && follower.anim.act != Act.play;
                 if (script != null) Thread.Sleep(8);
                 else if (follower.anim.act == Act.sleep && follower.idle > 45 || fade < 0.01) Thread.Sleep(16);
-                else if (quiet) Thread.Sleep(8);
-                else if (Native.DwmFlush() != 0) Thread.Sleep(15);
+                else if (quiet && !follower.Glued) Thread.Sleep(8);
+                else
+                {
+                    // Pose renders at display pace, but the window position
+                    // follows the mouse every millisecond in between: the
+                    // same finished picture is re-presented shifted, never
+                    // re-rendered, so full-cat has no frame of delay.
+                    double until = clock.Elapsed.TotalSeconds + 1.0 / 60;
+                    while (!stop && clock.Elapsed.TotalSeconds < until)
+                    {
+                        while (Native.PeekMessage(out var m2, IntPtr.Zero, 0, 0, 1)) { Native.TranslateMessage(ref m2); Native.DispatchMessage(ref m2); }
+                        if (haveShown && follower.Glued && Native.GetCursorPos(out var live) && (live.x != shownMouse.x || live.y != shownMouse.y))
+                        {
+                            shownX += live.x - shownMouse.x; shownY += live.y - shownMouse.y; shownMouse = live;
+                            win.Present(shownX, shownY, shownAlpha);
+                        }
+                        Thread.Sleep(1);
+                    }
+                }
             }
             yarn.Remove();
         }
