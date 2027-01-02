@@ -35,7 +35,8 @@ final class Follower {
     var pos = CGPoint(x: 400, y: 400)
     var size: CGFloat = 1                 // points per rig unit
     var sensitivity: Double = 1           // mouse response: 0.25 slow .. 3 instant
-    var dotMode = false                   // arrow is a small dot the animal chases (full-cat mode: false, exact mouse)
+    var dotMode = false                   // arrow is a small dot the animal chases
+    var fullCat = false                   // animal IS the mouse: glued exact, no delay, any sensitivity
     var dotDistance: Double = 72          // soft leash behind the dot, 0 = old glued-on behaviour .. 140 far
     var allowSleep = true
     var animal = Animal.cat   // whose personality moves it; set from the current style
@@ -151,7 +152,7 @@ final class Follower {
             anim.turnRate += (now / Float(dt) - anim.turnRate) * Float(1 - exp(-20 * dt))
         } else { anim.turnRate = 0 }
         goal = goalPoint(); ex = goal.x - pos.x; ey = goal.y - pos.y; err = hypot(ex, ey)
-        let fade = min(1, max(0, (3 - sens) / 2.25))   // personality fades out as sensitivity rises, so at full the animal is glued to the pointer exactly as before
+        let fade = fullCat ? 0 : min(1, max(0, (3 - sens) / 2.25))   // full-cat: no personality sway off the pointer
         if pers.zigzag > 0, err > 0, !dragging {
             // A fox weaves: the goal sways sideways while it runs, settling back onto the pointer as it arrives.
             let sway = sin(clock * 8.5) * 9 * Double(k) * pers.zigzag * fade * min(1, max(0, velocity / 260)) * min(1, max(0, Double(err) / (50 * Double(k))))
@@ -165,7 +166,8 @@ final class Follower {
         let pullIn: CGFloat = (recovering && (act == .fall || act == .wake)) || (petting && act == .purr) ? 0 : locked && act == .fall ? max(0, 1 - 90 / max(err, 1)) : 1
         if pullIn > 0 {
             let sensRate = sens <= 1 ? pow(sens, 0.8) : pow(sens, 2.6)
-            var f = CGFloat(1 - exp(-(m.left ? 52.0 : 26.0) * sensRate * (1 + (pers.rate - 1) * fade) * dt)) * pullIn
+            // Hewan jadi mouse: nempel persis tiap frame, lag 0.
+            var f: CGFloat = fullCat && !catchUp ? pullIn : CGFloat(1 - exp(-(m.left ? 52.0 : 26.0) * sensRate * (1 + (pers.rate - 1) * fade) * dt)) * pullIn
             if catchUp {
                 if err <= 24 * k { catchUp = false }
                 else {
@@ -177,7 +179,7 @@ final class Follower {
                 }
             }
             let stepCap = CGFloat((1400 + 700 * sens) * Double(k) * dt)
-            if err * f > stepCap { f = stepCap / max(err, 1) }
+            if (!fullCat || catchUp) && err * f > stepCap { f = stepCap / max(err, 1) }
             pos.x += ex * f; pos.y += ey * f; speed = err * f / CGFloat(dt)
         }
         let unit = speed / k   // rig units per second

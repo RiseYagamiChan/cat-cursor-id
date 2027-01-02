@@ -39,7 +39,8 @@ sealed class Follower
     public P2 pos = new P2(400, 400);
     public double size = 1;             // points per rig unit
     public double sensitivity = 1;      // mouse response: 0.25 slow .. 3 instant
-    public bool dotMode;                // arrow is a small dot the animal chases (full-cat mode: false, exact mouse)
+    public bool dotMode;                // arrow is a small dot the animal chases
+    public bool fullCat;                // animal IS the mouse: glued exact, no delay, any sensitivity
     public double dotDistance = 72;     // soft leash behind the dot, 0 = old glued-on behaviour .. 140 far
     public bool allowSleep = true;
     public Animal animal = Animal.cat;  // whose personality moves it; set from the current style
@@ -158,7 +159,7 @@ sealed class Follower
         }
         else anim.turnRate = 0;
         ex = GoalX() - pos.x; ey = GoalY() - pos.y; err = hypot(ex, ey);
-        double fade = Math.Max(0, Math.Min(1, (3 - sens) / 2.25));   // personality fades out as sensitivity rises, so at full the animal is glued to the pointer exactly as before
+        double fade = fullCat ? 0 : Math.Max(0, Math.Min(1, (3 - sens) / 2.25));   // full-cat: no personality sway off the pointer; else fades out as sensitivity rises
         if (pers.zigzag > 0 && err > 0 && !dragging)
         {
             // A fox weaves: the goal sways sideways while it runs, settling back onto the pointer as it arrives.
@@ -172,9 +173,11 @@ sealed class Follower
         double pullIn = (recovering && (act == Act.fall || act == Act.wake)) || (petting && act == Act.purr) ? 0 : locked && act == Act.fall ? Math.Max(0, 1 - 90 / Math.Max(err, 1)) : 1;
         if (pullIn > 0)
         {
-            double sensRate = sens <= 1 ? Math.Pow(sens, 0.8) : Math.Pow(sens, 2.6);   // sens 1 = original 11/s; full = glued exact
+            double sensRate = sens <= 1 ? Math.Pow(sens, 0.8) : Math.Pow(sens, 2.6);
             double rate = (m.left ? 52.0 : 26.0) * sensRate * (1 + (pers.rate - 1) * fade);
-            double f = (1 - Math.Exp(-rate * dt)) * pullIn;
+            // Hewan jadi mouse: nempel persis tiap frame, lag 0, sensitivitas
+            // berapa pun. catchUp (lari balik habis pusing) tetap bertahap.
+            double f = fullCat && !catchUp ? pullIn : (1 - Math.Exp(-rate * dt)) * pullIn;
             if (catchUp)
             {
                 if (err <= 24 * k) catchUp = false;
@@ -188,7 +191,7 @@ sealed class Follower
                 }
             }
             double stepCap = (1400 + 700 * sens) * k * dt;   // far gap: run, never leap a sixth of it in one frame
-            if (err * f > stepCap) f = stepCap / Math.Max(err, 1);
+            if ((!fullCat || catchUp) && err * f > stepCap) f = stepCap / Math.Max(err, 1);
             pos.x += ex * f; pos.y += ey * f; speed = err * f / dt;
         }
         double unit = speed / k;        // rig units per second
